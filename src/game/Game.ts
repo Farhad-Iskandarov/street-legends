@@ -7,6 +7,7 @@ import { VFXManager } from './VFXManager';
 import { CombatSystem } from './CombatSystem';
 import { MatchManager } from './MatchManager';
 import { UIManager } from '../ui/UIManager';
+import { TouchControls } from '../ui/TouchControls';
 import { Fighter } from '../characters/Fighter';
 import { FighterFactory } from '../characters/FighterFactory';
 import { CharacterConfig, CHARACTERS_REGISTRY } from '../characters/CharacterConfig';
@@ -24,9 +25,14 @@ export class Game {
   private combat: CombatSystem;
   private match: MatchManager;
   private ui: UIManager;
+  private touchControls: TouchControls;
 
   private state: GameState = 'MENU';
   private lastTime: number = 0;
+  private isPaused: boolean = false;
+  private isOrientationPaused: boolean = false;
+  private portraitDismissed: boolean = false;
+  private touchControlsForced: boolean | null = null;
 
   // Active Fighters
   private fighter1: Fighter;
@@ -55,6 +61,7 @@ export class Game {
 
     // 3. Subsystems
     this.input = new InputManager();
+    this.touchControls = new TouchControls(this.input);
     this.audio = new AudioManager();
     this.vfx = new VFXManager(this.arena.scene);
 
@@ -78,17 +85,69 @@ export class Game {
       onArenaSelected: (arenaId) => this.arena.setArena(arenaId),
       onRematchClicked: () => this.handleRematchClicked(),
       onCharSelectClicked: () => this.handleCharSelectClicked(),
-      onMainMenuClicked: () => this.handleMainMenuClicked()
+      onMainMenuClicked: () => this.handleMainMenuClicked(),
+      onPauseToggle: () => this.togglePause(),
+      onPauseResume: () => this.resumeBattle(),
+      onPauseRestart: () => this.restartFromPause(),
+      onTouchToggle: () => this.handleTouchToggle(),
+      onRotateDismiss: () => this.handleRotateDismiss()
     });
 
     this.match = new MatchManager(this.ui, this.audio, (winnerId) => this.handleMatchEnded(winnerId));
 
-    // 7. Window Resize
+    // 7. Window Resize, Orientation Change & Pause Shortcut
     window.addEventListener('resize', () => this.handleResize());
+    window.addEventListener('orientationchange', () => this.handleOrientationChange());
+    window.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if (
+        (e.code === 'Escape' || e.code === 'KeyP') &&
+        this.state === 'BATTLE' &&
+        !this.isOrientationPaused
+      ) {
+        e.preventDefault();
+        this.togglePause();
+      }
+    });
 
     // 8. Start Game Loop
     this.lastTime = performance.now();
     requestAnimationFrame((t) => this.loop(t));
+  }
+
+  private isTouchOrMobileViewport(): boolean {
+    if (typeof window === 'undefined') return false;
+    const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+    const hasTouch = 'ontouchstart' in window || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
+    return coarse || hasTouch || window.innerWidth <= 1024;
+  }
+
+  private syncTouchControlsVisibility(): void {
+    const shouldShow =
+      this.state === 'BATTLE' &&
+      !this.isPaused &&
+      !this.isOrientationPaused &&
+      (this.touchControlsForced !== null ? this.touchControlsForced : this.isTouchOrMobileViewport());
+    this.touchControls.setVisible(shouldShow);
+    this.ui.setTouchToggleActive(shouldShow);
+  }
+
+  private checkOrientation(): void {
+    const isPortraitMobile = window.innerHeight > window.innerWidth && window.innerWidth <= 900;
+    if (!isPortraitMobile) {
+      // Rotated back to landscape: reset portrait dismiss flag
+      this.portraitDismissed = false;
+    }
+
+    const shouldPromptRotate = (this.state === 'BATTLE' || this.state === 'VS') && isPortraitMobile && !this.portraitDismissed;
+    this.isOrientationPaused = shouldPromptRotate && this.state === 'BATTLE';
+    this.ui.setRotateOverlayVisible(shouldPromptRotate);
+
+    if (shouldPromptRotate) {
+      this.touchControls.clearAllTouches();
+      this.input.reset();
+    }
+    this.syncTouchControlsVisibility();
   }
 
   private handleResize(): void {
@@ -96,25 +155,95 @@ export class Game {
     const h = window.innerHeight;
     this.renderer.setSize(w, h);
     this.cameraCtrl.onResize(w, h);
+    this.touchControls.clearAllTouches();
+    this.checkOrientation();
+  }
+
+  private handleOrientationChange(): void {
+    this.touchControls.clearAllTouches();
+    this.input.reset();
+    // Defer slightly so innerWidth/innerHeight settle on mobile browsers
+    setTimeout(() => this.handleResize(), 80);
+  }
+
+  private handleTouchToggle(): void {
+    const currentlyVisible =
+      this.touchControlsForced !== null ? this.touchControlsForced : this.isTouchOrMobileViewport();
+    this.touchControlsForced = !currentlyVisible;
+    this.syncTouchControlsVisibility();
+  }
+
+  private handleRotateDismiss(): void {
+    this.portraitDismissed = true;
+    this.isOrientationPaused = false;
+    this.ui.setRotateOverlayVisible(false);
+    this.syncTouchControlsVisibility();
+  }
+
+  private togglePause(): void {
+    if (this.state !== 'BATTLE') return;
+    if (this.isPaused) {
+      this.resumeBattle();
+    } else {
+      this.isPaused = true;
+      this.touchControls.clearAllTouches();
+      this.input.reset();
+      this.ui.showPauseModal();
+      this.syncTouchControlsVisibility();
+    }
+  }
+
+  private resumeBattle(): void {
+    if (!this.isPaused) return;
+    this.isPaused = false;
+    this.touchControls.clearAllTouches();
+    this.input.reset();
+    this.ui.hidePauseModal();
+    this.lastTime = performance.now();
+    this.syncTouchControlsVisibility();
+  }
+
+  private restartFromPause(): void {
+    this.isPaused = false;
+    this.isOrientationPaused = false;
+    this.touchControls.clearAllTouches();
+    this.input.reset();
+    this.ui.hidePauseModal();
+    this.vfx.clearAll();
+    this.state = 'BATTLE';
+    this.ui.showGameHUD(this.p1Config.name, this.p2Config.name);
+    this.match.restartSameMatch(this.fighter1, this.fighter2);
+    this.audio.startBattleMusic();
+    this.checkOrientation();
   }
 
   // --- UI FLOW HANDLERS ---
 
   private handleStartClicked(): void {
     this.audio.ensureContext();
+    this.isPaused = false;
+    this.isOrientationPaused = false;
+    this.touchControls.clearAllTouches();
     this.state = 'CHAR_SELECT';
     this.ui.showCharSelect();
+    this.syncTouchControlsVisibility();
   }
 
   private handleSelectBackClicked(): void {
+    this.isPaused = false;
+    this.isOrientationPaused = false;
+    this.touchControls.clearAllTouches();
     this.state = 'MENU';
     this.ui.showMainMenu();
+    this.syncTouchControlsVisibility();
   }
 
   private async handleFightersLocked(p1Char: CharacterConfig, p2Char: CharacterConfig, arenaId: ArenaId = 'khirdalan'): Promise<void> {
     this.p1Config = p1Char;
     this.p2Config = p2Char;
     this.arena.setArena(arenaId);
+    this.isPaused = false;
+    this.touchControls.clearAllTouches();
 
     // Remove existing fighters from scene
     this.arena.scene.remove(this.fighter1.root);
@@ -129,45 +258,71 @@ export class Game {
     // Show VS Screen
     this.state = 'VS';
     this.ui.showVSScreen(p1Char, p2Char, () => {
-      this.startCombatMatch();
+      if (this.state === 'VS') {
+        this.startCombatMatch();
+      }
     });
+    this.checkOrientation();
   }
 
   private startCombatMatch(): void {
+    this.isPaused = false;
     this.state = 'BATTLE';
+    this.touchControls.clearAllTouches();
+    this.input.reset();
     this.vfx.clearAll();
     this.ui.showGameHUD(this.p1Config.name, this.p2Config.name);
     this.match.startNewMatch(this.fighter1, this.fighter2);
     this.audio.startBattleMusic();
+    this.checkOrientation();
   }
 
   private handleRematchClicked(): void {
+    this.isPaused = false;
+    this.touchControls.clearAllTouches();
+    this.input.reset();
     this.vfx.clearAll();
     this.state = 'BATTLE';
     this.ui.showGameHUD(this.p1Config.name, this.p2Config.name);
     this.match.restartSameMatch(this.fighter1, this.fighter2);
     this.audio.startBattleMusic();
+    this.checkOrientation();
   }
 
   private handleCharSelectClicked(): void {
+    this.isPaused = false;
+    this.isOrientationPaused = false;
+    this.touchControls.clearAllTouches();
+    this.input.reset();
     this.vfx.clearAll();
     this.audio.stopBattleMusic();
     this.state = 'CHAR_SELECT';
     this.ui.showCharSelect();
+    this.checkOrientation();
   }
 
   private handleMainMenuClicked(): void {
+    this.isPaused = false;
+    this.isOrientationPaused = false;
+    this.touchControls.clearAllTouches();
+    this.input.reset();
     this.vfx.clearAll();
     this.audio.stopBattleMusic();
     this.state = 'MENU';
     this.ui.showMainMenu();
+    this.checkOrientation();
   }
 
   private handleMatchEnded(winnerId: 1 | 2): void {
+    this.isPaused = false;
+    this.isOrientationPaused = false;
+    this.touchControls.clearAllTouches();
+    this.input.reset();
     this.state = 'VICTORY';
     this.audio.stopBattleMusic();
     const winnerName = winnerId === 1 ? this.p1Config.name : this.p2Config.name;
     this.ui.showVictoryScreen(winnerId, winnerName, this.match.p1Wins, this.match.p2Wins);
+    this.checkOrientation();
   }
 
   // --- MAIN GAME LOOP ---
@@ -180,7 +335,7 @@ export class Game {
     // 1. Process State-Specific Updates
     if (this.state === 'CHAR_SELECT') {
       this.updateCharSelectInput();
-    } else if (this.state === 'BATTLE') {
+    } else if (this.state === 'BATTLE' && !this.isPaused && !this.isOrientationPaused) {
       this.updateBattle(dt);
     }
 
@@ -188,13 +343,11 @@ export class Game {
     this.ui.update(dt);
 
     // 2. Scene & Lighting Animations
-    this.arena.update(dt, this.cameraCtrl.camera.position.x);
-
-    // 3. Camera Update
-    this.cameraCtrl.update(dt, this.fighter1, this.fighter2, this.arena.arenaHalfWidth);
-
-    // 4. VFX Update (projectiles, particles, screen shake)
-    this.vfx.update(dt, this.cameraCtrl.camera);
+    if (!this.isPaused && !this.isOrientationPaused) {
+      this.arena.update(dt, this.cameraCtrl.camera.position.x);
+      this.cameraCtrl.update(dt, this.fighter1, this.fighter2, this.arena.arenaHalfWidth);
+      this.vfx.update(dt, this.cameraCtrl.camera);
+    }
 
     // 5. Render 3D Scene
     this.renderer.render(this.arena.scene, this.cameraCtrl.camera);

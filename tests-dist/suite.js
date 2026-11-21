@@ -3095,9 +3095,19 @@ class UIManager {
   vsScreenEl = document.getElementById("vs-screen");
   gameHudEl = document.getElementById("game-hud");
   victoryEl = document.getElementById("victory-screen");
-  // Audio Toggle
+  pauseModalEl = document.getElementById("pause-modal");
+  rotateOverlayEl = document.getElementById("rotate-overlay");
+  // Top Nav Controls
+  pauseBtn = document.getElementById("btn-pause");
+  touchToggleBtn = document.getElementById("touch-toggle-btn");
   audioBtn = document.getElementById("audio-toggle-btn");
   audioIcon = document.getElementById("audio-icon");
+  // Character Select touch lock buttons & slot cards
+  p1LockBtn = document.getElementById("btn-p1-lock");
+  p2LockBtn = document.getElementById("btn-p2-lock");
+  slotP1Card = document.getElementById("slot-p1-card");
+  slotP2Card = document.getElementById("slot-p2-card");
+  activeTouchPlayer = 1;
   // 3D Live Character Previews
   p1Preview = null;
   p2Preview = null;
@@ -3222,6 +3232,87 @@ class UIManager {
       this.audio.playMenuSelect();
       this.listeners.onMainMenuClicked();
     });
+    this.pauseBtn?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onPauseToggle?.();
+    });
+    this.touchToggleBtn?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onTouchToggle?.();
+    });
+    document.getElementById("pause-close-btn")?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onPauseResume?.();
+    });
+    document.getElementById("btn-pause-resume")?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onPauseResume?.();
+    });
+    document.getElementById("btn-pause-restart")?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onPauseRestart?.();
+    });
+    document.getElementById("btn-pause-char-select")?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCharSelectClicked();
+    });
+    document.getElementById("btn-pause-main-menu")?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onMainMenuClicked();
+    });
+    document.getElementById("btn-rotate-dismiss")?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onRotateDismiss?.();
+    });
+    this.slotP1Card?.addEventListener("click", (e) => {
+      if (e.target?.id === "btn-p1-lock") return;
+      if (!this.p1Locked) {
+        this.activeTouchPlayer = 1;
+        this.updateCharacterSelectionUI();
+      }
+    });
+    this.slotP2Card?.addEventListener("click", (e) => {
+      if (e.target?.id === "btn-p2-lock") return;
+      if (!this.p2Locked) {
+        this.activeTouchPlayer = 2;
+        this.updateCharacterSelectionUI();
+      }
+    });
+    this.p1LockBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.p1Locked = !this.p1Locked;
+      if (this.p1Locked && !this.p2Locked) {
+        this.activeTouchPlayer = 2;
+      } else if (!this.p1Locked) {
+        this.activeTouchPlayer = 1;
+      }
+      this.audio.playMenuSelect();
+      this.updateCharacterSelectionUI();
+      this.checkBothLocked();
+    });
+    this.p2LockBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.p2Locked = !this.p2Locked;
+      if (this.p2Locked && !this.p1Locked) {
+        this.activeTouchPlayer = 1;
+      } else if (!this.p2Locked) {
+        this.activeTouchPlayer = 2;
+      }
+      this.audio.playMenuSelect();
+      this.updateCharacterSelectionUI();
+      this.checkBothLocked();
+    });
+  }
+  checkBothLocked() {
+    if (this.p1Locked && this.p2Locked) {
+      this.p1Locked = false;
+      this.p2Locked = false;
+      this.activeTouchPlayer = 1;
+      const p1Char = CHARACTER_LIST[this.p1SelectIndex];
+      const p2Char = CHARACTER_LIST[this.p2SelectIndex];
+      const selectedArena = ARENA_LIST[this.arenaSelectIndex] || ARENA_LIST[0];
+      this.listeners.onBothFightersLocked(p1Char, p2Char, selectedArena.id);
+    }
   }
   renderCharacterCards() {
     const container = document.getElementById("characters-carousel");
@@ -3250,12 +3341,22 @@ class UIManager {
         </div>
       `;
       card.addEventListener("click", () => {
-        if (!this.p1Locked) {
+        if (this.activeTouchPlayer === 1 && !this.p1Locked) {
           this.p1SelectIndex = index;
+          this.audio.playMenuHover();
+          this.updateCharacterSelectionUI();
+        } else if (this.activeTouchPlayer === 2 && !this.p2Locked) {
+          this.p2SelectIndex = index;
+          this.audio.playMenuHover();
+          this.updateCharacterSelectionUI();
+        } else if (!this.p1Locked) {
+          this.p1SelectIndex = index;
+          this.activeTouchPlayer = 1;
           this.audio.playMenuHover();
           this.updateCharacterSelectionUI();
         } else if (!this.p2Locked) {
           this.p2SelectIndex = index;
+          this.activeTouchPlayer = 2;
           this.audio.playMenuHover();
           this.updateCharacterSelectionUI();
         }
@@ -3322,6 +3423,16 @@ class UIManager {
     const p2LockEl = document.getElementById("p2-lock-status");
     p2LockEl.textContent = this.p2Locked ? "LOCKED IN!" : "CHOOSING... (K TO LOCK)";
     p2LockEl.className = `slot-status ${this.p2Locked ? "locked" : ""}`;
+    if (this.p1LockBtn) {
+      this.p1LockBtn.textContent = this.p1Locked ? "✓ P1 LOCKED (TAP TO UNLOCK)" : "LOCK IN P1";
+      this.p1LockBtn.classList.toggle("locked", this.p1Locked);
+    }
+    if (this.p2LockBtn) {
+      this.p2LockBtn.textContent = this.p2Locked ? "✓ P2 LOCKED (TAP TO UNLOCK)" : "LOCK IN P2";
+      this.p2LockBtn.classList.toggle("locked", this.p2Locked);
+    }
+    this.slotP1Card?.classList.toggle("active-picker", this.activeTouchPlayer === 1 && !this.p1Locked);
+    this.slotP2Card?.classList.toggle("active-picker", this.activeTouchPlayer === 2 && !this.p2Locked);
     if (this.p1PrevNameEl) this.p1PrevNameEl.textContent = p1Char.name;
     if (this.p1PrevTitleEl) this.p1PrevTitleEl.textContent = p1Char.title;
     if (this.p1PrevOutfitEl) this.p1PrevOutfitEl.textContent = p1Char.outfit ? p1Char.outfit.styleName : p1Char.archetype;
@@ -3403,6 +3514,7 @@ class UIManager {
     this.isCharSelectActive = true;
     this.p1Locked = false;
     this.p2Locked = false;
+    this.activeTouchPlayer = 1;
     this.updateCharacterSelectionUI();
     this.charSelectEl.classList.remove("hidden");
     this.charSelectEl.classList.add("active");
@@ -3444,6 +3556,8 @@ class UIManager {
     this.p2NameEl.textContent = p2Name;
     this.gameHudEl.classList.remove("hidden");
     this.gameHudEl.classList.add("active");
+    this.pauseBtn?.classList.remove("hidden");
+    this.touchToggleBtn?.classList.remove("hidden");
   }
   showVictoryScreen(winnerPlayerId, winnerCharName, p1Score, p2Score) {
     this.isCharSelectActive = false;
@@ -3454,6 +3568,18 @@ class UIManager {
     this.vicWinnerEl.style.color = winnerPlayerId === 1 ? "var(--p1-blue)" : "var(--p2-red)";
     this.vicCharNameEl.textContent = winnerCharName;
     this.vicRoundsCountEl.textContent = `${p1Score} - ${p2Score}`;
+  }
+  showPauseModal() {
+    this.pauseModalEl?.classList.remove("hidden");
+  }
+  hidePauseModal() {
+    this.pauseModalEl?.classList.add("hidden");
+  }
+  setRotateOverlayVisible(visible) {
+    this.rotateOverlayEl?.classList.toggle("hidden", !visible);
+  }
+  setTouchToggleActive(active) {
+    this.touchToggleBtn?.classList.toggle("active-toggle", active);
   }
   hideAllScreens() {
     this.mainMenuEl.classList.add("hidden");
@@ -3468,6 +3594,10 @@ class UIManager {
     this.victoryEl.classList.remove("active");
     this.controlsModalEl.classList.add("hidden");
     this.howModalEl.classList.add("hidden");
+    this.pauseModalEl?.classList.add("hidden");
+    this.pauseBtn?.classList.add("hidden");
+    this.touchToggleBtn?.classList.add("hidden");
+    this.rotateOverlayEl?.classList.add("hidden");
   }
   // --- IN-GAME HUD UPDATES ---
   updateHUD(p1Hp, p2Hp, p1MaxHp, p2MaxHp, p1CdRemain, p2CdRemain, maxCd, p1RoundsWon, p2RoundsWon, currentRound, timerSeconds) {
@@ -3562,6 +3692,298 @@ class UIManager {
       this.p1Preview?.update(dt);
       this.p2Preview?.update(dt);
     }
+  }
+}
+
+class InputManager {
+  activeKeys = /* @__PURE__ */ new Set();
+  activeVirtualKeys = /* @__PURE__ */ new Set();
+  prevCombinedKeys = /* @__PURE__ */ new Set();
+  // Attack Hold Trackers (for Light vs Heavy detection at 350ms)
+  holdThresholdMs = 350;
+  p1PunchHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: "none" };
+  p1KickHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: "none" };
+  p2PunchHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: "none" };
+  p2KickHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: "none" };
+  // Queued trigger flags for the current frame
+  p1PunchLight = false;
+  p1PunchHeavy = false;
+  p1KickLight = false;
+  p1KickHeavy = false;
+  p2PunchLight = false;
+  p2PunchHeavy = false;
+  p2KickLight = false;
+  p2KickHeavy = false;
+  // Keys to prevent default browser behavior (scrolling, text search, etc.)
+  gameKeyCodes = /* @__PURE__ */ new Set([
+    "KeyW",
+    "KeyA",
+    "KeyS",
+    "KeyD",
+    "KeyF",
+    "KeyG",
+    "KeyH",
+    "KeyR",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "KeyK",
+    "KeyL",
+    "Semicolon",
+    "KeyO",
+    "Space"
+  ]);
+  constructor() {
+    this.setupListeners();
+  }
+  startAttackHold(code, source) {
+    const now = performance.now();
+    if (code === "KeyF" && !this.p1PunchHold.isHeld) {
+      this.p1PunchHold = { startTime: now, isHeld: true, heavyTriggered: false, source };
+    } else if (code === "KeyG" && !this.p1KickHold.isHeld) {
+      this.p1KickHold = { startTime: now, isHeld: true, heavyTriggered: false, source };
+    } else if (code === "KeyK" && !this.p2PunchHold.isHeld) {
+      this.p2PunchHold = { startTime: now, isHeld: true, heavyTriggered: false, source };
+    } else if (code === "KeyL" && !this.p2KickHold.isHeld) {
+      this.p2KickHold = { startTime: now, isHeld: true, heavyTriggered: false, source };
+    }
+  }
+  releaseAttackHold(code, fireLightIfShort) {
+    const now = performance.now();
+    if (code === "KeyF" && this.p1PunchHold.isHeld) {
+      if (fireLightIfShort && now - this.p1PunchHold.startTime < this.holdThresholdMs && !this.p1PunchHold.heavyTriggered) {
+        this.p1PunchLight = true;
+      }
+      this.p1PunchHold.isHeld = false;
+      this.p1PunchHold.source = "none";
+    } else if (code === "KeyG" && this.p1KickHold.isHeld) {
+      if (fireLightIfShort && now - this.p1KickHold.startTime < this.holdThresholdMs && !this.p1KickHold.heavyTriggered) {
+        this.p1KickLight = true;
+      }
+      this.p1KickHold.isHeld = false;
+      this.p1KickHold.source = "none";
+    } else if (code === "KeyK" && this.p2PunchHold.isHeld) {
+      if (fireLightIfShort && now - this.p2PunchHold.startTime < this.holdThresholdMs && !this.p2PunchHold.heavyTriggered) {
+        this.p2PunchLight = true;
+      }
+      this.p2PunchHold.isHeld = false;
+      this.p2PunchHold.source = "none";
+    } else if (code === "KeyL" && this.p2KickHold.isHeld) {
+      if (fireLightIfShort && now - this.p2KickHold.startTime < this.holdThresholdMs && !this.p2KickHold.heavyTriggered) {
+        this.p2KickLight = true;
+      }
+      this.p2KickHold.isHeld = false;
+      this.p2KickHold.source = "none";
+    }
+  }
+  setupListeners() {
+    window.addEventListener("keydown", (e) => {
+      if (this.gameKeyCodes.has(e.code) || e.key === ";" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+      }
+      if (e.repeat) return;
+      this.startAttackHold(e.code, "keyboard");
+      this.activeKeys.add(e.code);
+      if (e.key === ";") {
+        this.activeKeys.add("Semicolon");
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (this.gameKeyCodes.has(e.code) || e.key === ";" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+      }
+      this.releaseAttackHold(e.code, true);
+      this.activeKeys.delete(e.code);
+      if (e.key === ";") {
+        this.activeKeys.delete("Semicolon");
+      }
+    });
+    window.addEventListener("blur", () => {
+      this.reset();
+    });
+    window.addEventListener("pagehide", () => {
+      this.reset();
+    });
+    window.addEventListener("orientationchange", () => {
+      this.reset();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        this.reset();
+      }
+    });
+  }
+  /**
+   * Set or release a virtual (touch) input mapped to a standard game key code.
+   * Supports simultaneous multi-touch across both players and 350ms light/heavy attack holds.
+   */
+  setVirtualKey(code, isDown) {
+    if (isDown) {
+      if (!this.activeVirtualKeys.has(code)) {
+        this.activeVirtualKeys.add(code);
+        this.startAttackHold(code, "touch");
+      }
+    } else {
+      if (this.activeVirtualKeys.has(code)) {
+        this.activeVirtualKeys.delete(code);
+        this.releaseAttackHold(code, true);
+      }
+    }
+  }
+  /**
+   * Cancels a virtual (touch) input without firing a light attack (used on pointercancel/blur/rotate).
+   */
+  cancelVirtualKey(code) {
+    if (this.activeVirtualKeys.has(code)) {
+      this.activeVirtualKeys.delete(code);
+      this.releaseAttackHold(code, false);
+    }
+  }
+  /**
+   * Clears all active virtual touch inputs without firing phantom attacks.
+   */
+  clearVirtualInputs() {
+    for (const code of Array.from(this.activeVirtualKeys)) {
+      this.activeVirtualKeys.delete(code);
+      this.releaseAttackHold(code, false);
+    }
+    if (this.p1PunchHold.source === "touch") this.p1PunchHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: "none" };
+    if (this.p1KickHold.source === "touch") this.p1KickHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: "none" };
+    if (this.p2PunchHold.source === "touch") this.p2PunchHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: "none" };
+    if (this.p2KickHold.source === "touch") this.p2KickHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: "none" };
+  }
+  isKeyDown(code) {
+    return this.activeKeys.has(code) || this.activeVirtualKeys.has(code);
+  }
+  isKeyJustPressed(code) {
+    return this.isKeyDown(code) && !this.prevCombinedKeys.has(code);
+  }
+  getPlayer1Actions() {
+    const now = performance.now();
+    if (this.p1PunchHold.isHeld && !this.p1PunchHold.heavyTriggered) {
+      if (now - this.p1PunchHold.startTime >= this.holdThresholdMs) {
+        this.p1PunchHeavy = true;
+        this.p1PunchHold.heavyTriggered = true;
+      }
+    }
+    if (this.p1KickHold.isHeld && !this.p1KickHold.heavyTriggered) {
+      if (now - this.p1KickHold.startTime >= this.holdThresholdMs) {
+        this.p1KickHeavy = true;
+        this.p1KickHold.heavyTriggered = true;
+      }
+    }
+    const moveLeft = this.isKeyDown("KeyA");
+    const moveRight = this.isKeyDown("KeyD");
+    const jump = this.isKeyDown("KeyW");
+    const crouch = this.isKeyDown("KeyS");
+    const punch = this.isKeyDown("KeyF");
+    const kick = this.isKeyDown("KeyG");
+    const special = this.isKeyDown("KeyH");
+    const block = this.isKeyDown("KeyR");
+    const jumpTriggered = this.isKeyJustPressed("KeyW");
+    const specialTriggered = this.isKeyJustPressed("KeyH");
+    const punchLightTriggered = this.p1PunchLight;
+    const punchHeavyTriggered = this.p1PunchHeavy;
+    const kickLightTriggered = this.p1KickLight;
+    const kickHeavyTriggered = this.p1KickHeavy;
+    const punchTriggered = punchLightTriggered || punchHeavyTriggered;
+    const kickTriggered = kickLightTriggered || kickHeavyTriggered;
+    this.p1PunchLight = false;
+    this.p1PunchHeavy = false;
+    this.p1KickLight = false;
+    this.p1KickHeavy = false;
+    return {
+      moveLeft,
+      moveRight,
+      jump,
+      crouch,
+      punch,
+      kick,
+      special,
+      block,
+      punchTriggered,
+      kickTriggered,
+      punchLightTriggered,
+      punchHeavyTriggered,
+      kickLightTriggered,
+      kickHeavyTriggered,
+      specialTriggered,
+      jumpTriggered
+    };
+  }
+  getPlayer2Actions() {
+    const now = performance.now();
+    if (this.p2PunchHold.isHeld && !this.p2PunchHold.heavyTriggered) {
+      if (now - this.p2PunchHold.startTime >= this.holdThresholdMs) {
+        this.p2PunchHeavy = true;
+        this.p2PunchHold.heavyTriggered = true;
+      }
+    }
+    if (this.p2KickHold.isHeld && !this.p2KickHold.heavyTriggered) {
+      if (now - this.p2KickHold.startTime >= this.holdThresholdMs) {
+        this.p2KickHeavy = true;
+        this.p2KickHold.heavyTriggered = true;
+      }
+    }
+    const moveLeft = this.isKeyDown("ArrowLeft");
+    const moveRight = this.isKeyDown("ArrowRight");
+    const jump = this.isKeyDown("ArrowUp");
+    const crouch = this.isKeyDown("ArrowDown");
+    const punch = this.isKeyDown("KeyK");
+    const kick = this.isKeyDown("KeyL");
+    const special = this.isKeyDown("Semicolon") || this.isKeyDown("Quote");
+    const block = this.isKeyDown("KeyO");
+    const jumpTriggered = this.isKeyJustPressed("ArrowUp");
+    const specialTriggered = this.isKeyJustPressed("Semicolon") || this.isKeyJustPressed("Quote");
+    const punchLightTriggered = this.p2PunchLight;
+    const punchHeavyTriggered = this.p2PunchHeavy;
+    const kickLightTriggered = this.p2KickLight;
+    const kickHeavyTriggered = this.p2KickHeavy;
+    const punchTriggered = punchLightTriggered || punchHeavyTriggered;
+    const kickTriggered = kickLightTriggered || kickHeavyTriggered;
+    this.p2PunchLight = false;
+    this.p2PunchHeavy = false;
+    this.p2KickLight = false;
+    this.p2KickHeavy = false;
+    return {
+      moveLeft,
+      moveRight,
+      jump,
+      crouch,
+      punch,
+      kick,
+      special,
+      block,
+      punchTriggered,
+      kickTriggered,
+      punchLightTriggered,
+      punchHeavyTriggered,
+      kickLightTriggered,
+      kickHeavyTriggered,
+      specialTriggered,
+      jumpTriggered
+    };
+  }
+  update() {
+    this.prevCombinedKeys = /* @__PURE__ */ new Set([...this.activeKeys, ...this.activeVirtualKeys]);
+  }
+  reset() {
+    this.activeKeys.clear();
+    this.activeVirtualKeys.clear();
+    this.prevCombinedKeys.clear();
+    this.p1PunchHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: "none" };
+    this.p1KickHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: "none" };
+    this.p2PunchHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: "none" };
+    this.p2KickHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: "none" };
+    this.p1PunchLight = false;
+    this.p1PunchHeavy = false;
+    this.p1KickLight = false;
+    this.p1KickHeavy = false;
+    this.p2PunchLight = false;
+    this.p2PunchHeavy = false;
+    this.p2KickLight = false;
+    this.p2KickHeavy = false;
   }
 }
 
@@ -3877,4 +4299,26 @@ f1.health = 0;
 f2.health = 0;
 match.update(0.016, f1, f2);
 assert(match.p1Wins === 0 && match.p2Wins === 0, "Simultaneous KO produces DRAW, no point awarded");
+console.log("\n--- TEST 19: Mobile Multi-Touch, Attack Holds & Stuck-Input Clearing ---");
+const inputMgr = new InputManager();
+inputMgr.setVirtualKey("KeyD", true);
+inputMgr.setVirtualKey("ArrowLeft", true);
+inputMgr.setVirtualKey("KeyO", true);
+inputMgr.setVirtualKey("Semicolon", true);
+const p1Sim = inputMgr.getPlayer1Actions();
+const p2Sim = inputMgr.getPlayer2Actions();
+assert(p1Sim.moveRight && p2Sim.moveLeft && p2Sim.block && p2Sim.specialTriggered, "Simultaneous P1 & P2 virtual touch actions register together");
+inputMgr.update();
+inputMgr.setVirtualKey("KeyF", true);
+inputMgr.setVirtualKey("KeyF", false);
+const p1Light = inputMgr.getPlayer1Actions();
+assert(p1Light.punchLightTriggered && p1Light.punchTriggered, "Short touch tap on Punch fires Light Punch");
+inputMgr.setVirtualKey("KeyG", true);
+inputMgr.cancelVirtualKey("KeyG");
+const p1Cancelled = inputMgr.getPlayer1Actions();
+assert(!p1Cancelled.kickTriggered && !p1Cancelled.kick, "Cancelled touch clears kick hold without phantom attack");
+inputMgr.reset();
+const p1Cleared = inputMgr.getPlayer1Actions();
+const p2Cleared = inputMgr.getPlayer2Actions();
+assert(!p1Cleared.moveRight && !p2Cleared.moveLeft && !p2Cleared.block, "Reset clears all stuck virtual touch inputs");
 console.log("\n🎉 ALL STEP 2 TESTS PASSED SUCCESSFULLY! 100% SPEC COMPLIANCE.\n");

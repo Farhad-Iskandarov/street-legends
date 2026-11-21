@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>STREET LEGENDS — Ultimate Combat</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,9 +18,15 @@
       <!-- Combat Flash / Screen Tint Layer -->
       <div id="fx-flash-overlay"></div>
 
-      <!-- Top Right Floating Audio & Mute Controls -->
+      <!-- Top Right Floating Controls (Pause, Touch Toggle, Audio) -->
       <div class="top-nav-controls">
-        <button id="audio-toggle-btn" class="icon-btn" title="Toggle Sound / Music">
+        <button id="btn-pause" class="icon-btn hidden" title="Pause Match (Esc / P)" aria-label="Pause Match">
+          <span>⏸</span>
+        </button>
+        <button id="touch-toggle-btn" class="icon-btn hidden" title="Toggle Touch Controls" aria-label="Toggle Touch Controls">
+          <span>🎮</span>
+        </button>
+        <button id="audio-toggle-btn" class="icon-btn" title="Toggle Sound / Music" aria-label="Toggle Sound">
           <span id="audio-icon">🔊</span>
         </button>
       </div>
@@ -194,18 +200,20 @@
             </div>
 
             <div class="selected-fighters-preview">
-              <div class="fighter-slot-summary slot-p1">
+              <div class="fighter-slot-summary slot-p1" id="slot-p1-card">
                 <div class="slot-tag">PLAYER 1</div>
                 <div class="slot-name" id="p1-selected-name">ALEX</div>
                 <div class="slot-archetype" id="p1-selected-style">BALANCED STRIKER</div>
                 <div class="slot-status" id="p1-lock-status">CHOOSING...</div>
+                <button id="btn-p1-lock" class="slot-lock-btn p1-lock-btn" type="button">LOCK IN P1</button>
               </div>
               <div class="select-vs-divider">VS</div>
-              <div class="fighter-slot-summary slot-p2">
+              <div class="fighter-slot-summary slot-p2" id="slot-p2-card">
                 <div class="slot-tag">PLAYER 2</div>
                 <div class="slot-name" id="p2-selected-name">LUNA</div>
                 <div class="slot-archetype" id="p2-selected-style">STEALTH MARTIAL ARTIST</div>
                 <div class="slot-status" id="p2-lock-status">CHOOSING...</div>
+                <button id="btn-p2-lock" class="slot-lock-btn p2-lock-btn" type="button">LOCK IN P2</button>
               </div>
             </div>
 
@@ -346,11 +354,96 @@
           <div class="announcer-sub-text" id="announcer-sub">FIGHT!</div>
         </div>
 
-        <!-- Quick Controls Ribbon (Bottom) -->
+        <!-- Dual Local 2-Player Touch Controls Overlay (Mobile / Touch Devices) -->
+        <div id="touch-controls-layer" class="touch-controls-layer hidden" aria-label="Touch Controls">
+          <!-- Player 1 Touch Pad (Bottom Left) -->
+          <div class="touch-pad touch-pad-p1" data-player="1">
+            <div class="touch-pad-label p1-pad-label">P1</div>
+            <div class="touch-pad-clusters">
+              <div class="touch-dpad">
+                <button type="button" class="touch-btn touch-dir touch-up" data-key="KeyW" aria-label="P1 Jump">▲</button>
+                <div class="touch-dpad-mid">
+                  <button type="button" class="touch-btn touch-dir touch-left" data-key="KeyA" aria-label="P1 Move Left">◀</button>
+                  <button type="button" class="touch-btn touch-dir touch-right" data-key="KeyD" aria-label="P1 Move Right">▶</button>
+                </div>
+                <button type="button" class="touch-btn touch-dir touch-down" data-key="KeyS" aria-label="P1 Crouch">▼</button>
+              </div>
+              <div class="touch-actions">
+                <button type="button" class="touch-btn touch-act touch-block" data-key="KeyR" aria-label="P1 Block">BLK</button>
+                <button type="button" class="touch-btn touch-act touch-special" data-key="KeyH" aria-label="P1 Special">SP</button>
+                <button type="button" class="touch-btn touch-act touch-punch" data-key="KeyF" aria-label="P1 Punch">P</button>
+                <button type="button" class="touch-btn touch-act touch-kick" data-key="KeyG" aria-label="P1 Kick">K</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Player 2 Touch Pad (Bottom Right) -->
+          <div class="touch-pad touch-pad-p2" data-player="2">
+            <div class="touch-pad-label p2-pad-label">P2</div>
+            <div class="touch-pad-clusters">
+              <div class="touch-actions">
+                <button type="button" class="touch-btn touch-act touch-special" data-key="Semicolon" aria-label="P2 Special">SP</button>
+                <button type="button" class="touch-btn touch-act touch-block" data-key="KeyO" aria-label="P2 Block">BLK</button>
+                <button type="button" class="touch-btn touch-act touch-kick" data-key="KeyL" aria-label="P2 Kick">K</button>
+                <button type="button" class="touch-btn touch-act touch-punch" data-key="KeyK" aria-label="P2 Punch">P</button>
+              </div>
+              <div class="touch-dpad">
+                <button type="button" class="touch-btn touch-dir touch-up" data-key="ArrowUp" aria-label="P2 Jump">▲</button>
+                <div class="touch-dpad-mid">
+                  <button type="button" class="touch-btn touch-dir touch-left" data-key="ArrowLeft" aria-label="P2 Move Left">◀</button>
+                  <button type="button" class="touch-btn touch-dir touch-right" data-key="ArrowRight" aria-label="P2 Move Right">▶</button>
+                </div>
+                <button type="button" class="touch-btn touch-dir touch-down" data-key="ArrowDown" aria-label="P2 Crouch">▼</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Controls Ribbon (Bottom - Desktop) -->
         <div class="hud-controls-helper">
           <span class="p1-helper"><strong style="color:#38bdf8;">P1:</strong> W:Jump &bull; A/D:Move &bull; S:Crouch &bull; F:Punch &bull; G:Kick &bull; H:Special &bull; R:Block</span>
           <span class="divider-dot">&bull;</span>
           <span class="p2-helper"><strong style="color:#f87171;">P2:</strong> &uarr;:Jump &bull; &larr;/&rarr;:Move &bull; &darr;:Crouch &bull; K:Punch &bull; L:Kick &bull; ;:Special &bull; O:Block</span>
+        </div>
+      </div>
+
+      <!-- ================= PAUSE MODAL ================= -->
+      <div id="pause-modal" class="modal-overlay hidden">
+        <div class="modal-box pause-modal-box">
+          <div class="modal-header">
+            <h2>MATCH PAUSED</h2>
+            <button class="modal-close-btn" id="pause-close-btn" aria-label="Resume">&times;</button>
+          </div>
+          <div class="pause-actions">
+            <button id="btn-pause-resume" class="arcade-btn btn-primary">
+              <span class="btn-text">RESUME FIGHT</span>
+              <span class="btn-glow"></span>
+            </button>
+            <button id="btn-pause-restart" class="arcade-btn btn-secondary">
+              <span class="btn-text">RESTART MATCH</span>
+              <span class="btn-glow"></span>
+            </button>
+            <button id="btn-pause-char-select" class="arcade-btn btn-secondary">
+              <span class="btn-text">CHARACTER SELECT</span>
+              <span class="btn-glow"></span>
+            </button>
+            <button id="btn-pause-main-menu" class="arcade-btn btn-secondary">
+              <span class="btn-text">MAIN MENU</span>
+              <span class="btn-glow"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= ROTATE TO LANDSCAPE PROMPT ================= -->
+      <div id="rotate-overlay" class="rotate-overlay hidden" role="dialog" aria-label="Rotate device to landscape">
+        <div class="rotate-card">
+          <div class="rotate-phone-icon">📱</div>
+          <h2 class="rotate-title">ROTATE TO LANDSCAPE</h2>
+          <p class="rotate-desc">Turn your phone sideways for full-screen combat and dual 2-player touch pads.</p>
+          <button id="btn-rotate-dismiss" class="arcade-btn btn-secondary rotate-dismiss-btn" type="button">
+            CONTINUE IN PORTRAIT
+          </button>
         </div>
       </div>
 

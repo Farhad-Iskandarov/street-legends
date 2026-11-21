@@ -11,6 +11,11 @@ export interface UIEventListeners {
   onRematchClicked: () => void;
   onCharSelectClicked: () => void;
   onMainMenuClicked: () => void;
+  onPauseToggle?: () => void;
+  onPauseResume?: () => void;
+  onPauseRestart?: () => void;
+  onTouchToggle?: () => void;
+  onRotateDismiss?: () => void;
 }
 
 export class UIManager {
@@ -25,10 +30,21 @@ export class UIManager {
   private vsScreenEl = document.getElementById('vs-screen')!;
   private gameHudEl = document.getElementById('game-hud')!;
   private victoryEl = document.getElementById('victory-screen')!;
+  private pauseModalEl = document.getElementById('pause-modal');
+  private rotateOverlayEl = document.getElementById('rotate-overlay');
 
-  // Audio Toggle
+  // Top Nav Controls
+  private pauseBtn = document.getElementById('btn-pause');
+  private touchToggleBtn = document.getElementById('touch-toggle-btn');
   private audioBtn = document.getElementById('audio-toggle-btn')!;
   private audioIcon = document.getElementById('audio-icon')!;
+
+  // Character Select touch lock buttons & slot cards
+  private p1LockBtn = document.getElementById('btn-p1-lock');
+  private p2LockBtn = document.getElementById('btn-p2-lock');
+  private slotP1Card = document.getElementById('slot-p1-card');
+  private slotP2Card = document.getElementById('slot-p2-card');
+  private activeTouchPlayer: 1 | 2 = 1;
 
   // 3D Live Character Previews
   private p1Preview: CharacterPreviewRenderer | null = null;
@@ -177,6 +193,100 @@ export class UIManager {
       this.audio.playMenuSelect();
       this.listeners.onMainMenuClicked();
     });
+
+    // Top Nav: Pause & Touch Pad Toggle
+    this.pauseBtn?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onPauseToggle?.();
+    });
+
+    this.touchToggleBtn?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onTouchToggle?.();
+    });
+
+    // Pause Modal Buttons
+    document.getElementById('pause-close-btn')?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onPauseResume?.();
+    });
+    document.getElementById('btn-pause-resume')?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onPauseResume?.();
+    });
+    document.getElementById('btn-pause-restart')?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onPauseRestart?.();
+    });
+    document.getElementById('btn-pause-char-select')?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCharSelectClicked();
+    });
+    document.getElementById('btn-pause-main-menu')?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onMainMenuClicked();
+    });
+
+    // Rotate Prompt Fallback
+    document.getElementById('btn-rotate-dismiss')?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onRotateDismiss?.();
+    });
+
+    // Character Select Tap-to-Switch-Player & Tap-to-Lock
+    this.slotP1Card?.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement)?.id === 'btn-p1-lock') return;
+      if (!this.p1Locked) {
+        this.activeTouchPlayer = 1;
+        this.updateCharacterSelectionUI();
+      }
+    });
+
+    this.slotP2Card?.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement)?.id === 'btn-p2-lock') return;
+      if (!this.p2Locked) {
+        this.activeTouchPlayer = 2;
+        this.updateCharacterSelectionUI();
+      }
+    });
+
+    this.p1LockBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.p1Locked = !this.p1Locked;
+      if (this.p1Locked && !this.p2Locked) {
+        this.activeTouchPlayer = 2;
+      } else if (!this.p1Locked) {
+        this.activeTouchPlayer = 1;
+      }
+      this.audio.playMenuSelect();
+      this.updateCharacterSelectionUI();
+      this.checkBothLocked();
+    });
+
+    this.p2LockBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.p2Locked = !this.p2Locked;
+      if (this.p2Locked && !this.p1Locked) {
+        this.activeTouchPlayer = 1;
+      } else if (!this.p2Locked) {
+        this.activeTouchPlayer = 2;
+      }
+      this.audio.playMenuSelect();
+      this.updateCharacterSelectionUI();
+      this.checkBothLocked();
+    });
+  }
+
+  private checkBothLocked(): void {
+    if (this.p1Locked && this.p2Locked) {
+      this.p1Locked = false;
+      this.p2Locked = false;
+      this.activeTouchPlayer = 1;
+      const p1Char = CHARACTER_LIST[this.p1SelectIndex];
+      const p2Char = CHARACTER_LIST[this.p2SelectIndex];
+      const selectedArena = ARENA_LIST[this.arenaSelectIndex] || ARENA_LIST[0];
+      this.listeners.onBothFightersLocked(p1Char, p2Char, selectedArena.id);
+    }
   }
 
   private renderCharacterCards(): void {
@@ -211,14 +321,24 @@ export class UIManager {
         </div>
       `;
 
-      // Allow mouse click to select as well for convenience
+      // Allow mouse/touch click to select for active player (P1 or P2)
       card.addEventListener('click', () => {
-        if (!this.p1Locked) {
+        if (this.activeTouchPlayer === 1 && !this.p1Locked) {
           this.p1SelectIndex = index;
+          this.audio.playMenuHover();
+          this.updateCharacterSelectionUI();
+        } else if (this.activeTouchPlayer === 2 && !this.p2Locked) {
+          this.p2SelectIndex = index;
+          this.audio.playMenuHover();
+          this.updateCharacterSelectionUI();
+        } else if (!this.p1Locked) {
+          this.p1SelectIndex = index;
+          this.activeTouchPlayer = 1;
           this.audio.playMenuHover();
           this.updateCharacterSelectionUI();
         } else if (!this.p2Locked) {
           this.p2SelectIndex = index;
+          this.activeTouchPlayer = 2;
           this.audio.playMenuHover();
           this.updateCharacterSelectionUI();
         }
@@ -303,6 +423,18 @@ export class UIManager {
     const p2LockEl = document.getElementById('p2-lock-status')!;
     p2LockEl.textContent = this.p2Locked ? 'LOCKED IN!' : 'CHOOSING... (K TO LOCK)';
     p2LockEl.className = `slot-status ${this.p2Locked ? 'locked' : ''}`;
+
+    // Update Touch Lock Buttons & Active Picker Highlight
+    if (this.p1LockBtn) {
+      this.p1LockBtn.textContent = this.p1Locked ? '✓ P1 LOCKED (TAP TO UNLOCK)' : 'LOCK IN P1';
+      this.p1LockBtn.classList.toggle('locked', this.p1Locked);
+    }
+    if (this.p2LockBtn) {
+      this.p2LockBtn.textContent = this.p2Locked ? '✓ P2 LOCKED (TAP TO UNLOCK)' : 'LOCK IN P2';
+      this.p2LockBtn.classList.toggle('locked', this.p2Locked);
+    }
+    this.slotP1Card?.classList.toggle('active-picker', this.activeTouchPlayer === 1 && !this.p1Locked);
+    this.slotP2Card?.classList.toggle('active-picker', this.activeTouchPlayer === 2 && !this.p2Locked);
 
     // Update 3D Preview Panes
     if (this.p1PrevNameEl) this.p1PrevNameEl.textContent = p1Char.name;
@@ -409,6 +541,7 @@ export class UIManager {
     this.isCharSelectActive = true;
     this.p1Locked = false;
     this.p2Locked = false;
+    this.activeTouchPlayer = 1;
     this.updateCharacterSelectionUI();
     this.charSelectEl.classList.remove('hidden');
     this.charSelectEl.classList.add('active');
@@ -458,6 +591,8 @@ export class UIManager {
     this.p2NameEl.textContent = p2Name;
     this.gameHudEl.classList.remove('hidden');
     this.gameHudEl.classList.add('active');
+    this.pauseBtn?.classList.remove('hidden');
+    this.touchToggleBtn?.classList.remove('hidden');
   }
 
   public showVictoryScreen(winnerPlayerId: 1 | 2, winnerCharName: string, p1Score: number, p2Score: number): void {
@@ -470,6 +605,22 @@ export class UIManager {
     this.vicWinnerEl.style.color = winnerPlayerId === 1 ? 'var(--p1-blue)' : 'var(--p2-red)';
     this.vicCharNameEl.textContent = winnerCharName;
     this.vicRoundsCountEl.textContent = `${p1Score} - ${p2Score}`;
+  }
+
+  public showPauseModal(): void {
+    this.pauseModalEl?.classList.remove('hidden');
+  }
+
+  public hidePauseModal(): void {
+    this.pauseModalEl?.classList.add('hidden');
+  }
+
+  public setRotateOverlayVisible(visible: boolean): void {
+    this.rotateOverlayEl?.classList.toggle('hidden', !visible);
+  }
+
+  public setTouchToggleActive(active: boolean): void {
+    this.touchToggleBtn?.classList.toggle('active-toggle', active);
   }
 
   private hideAllScreens(): void {
@@ -485,6 +636,10 @@ export class UIManager {
     this.victoryEl.classList.remove('active');
     this.controlsModalEl.classList.add('hidden');
     this.howModalEl.classList.add('hidden');
+    this.pauseModalEl?.classList.add('hidden');
+    this.pauseBtn?.classList.add('hidden');
+    this.touchToggleBtn?.classList.add('hidden');
+    this.rotateOverlayEl?.classList.add('hidden');
   }
 
   // --- IN-GAME HUD UPDATES ---

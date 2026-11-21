@@ -23,18 +23,20 @@ interface KeyHoldTracker {
   startTime: number;
   isHeld: boolean;
   heavyTriggered: boolean;
+  source: 'none' | 'keyboard' | 'touch';
 }
 
 export class InputManager {
   private activeKeys: Set<string> = new Set();
-  private prevKeys: Set<string> = new Set();
+  private activeVirtualKeys: Set<string> = new Set();
+  private prevCombinedKeys: Set<string> = new Set();
 
   // Attack Hold Trackers (for Light vs Heavy detection at 350ms)
   private holdThresholdMs: number = 350;
-  private p1PunchHold: KeyHoldTracker = { startTime: 0, isHeld: false, heavyTriggered: false };
-  private p1KickHold: KeyHoldTracker = { startTime: 0, isHeld: false, heavyTriggered: false };
-  private p2PunchHold: KeyHoldTracker = { startTime: 0, isHeld: false, heavyTriggered: false };
-  private p2KickHold: KeyHoldTracker = { startTime: 0, isHeld: false, heavyTriggered: false };
+  private p1PunchHold: KeyHoldTracker = { startTime: 0, isHeld: false, heavyTriggered: false, source: 'none' };
+  private p1KickHold: KeyHoldTracker = { startTime: 0, isHeld: false, heavyTriggered: false, source: 'none' };
+  private p2PunchHold: KeyHoldTracker = { startTime: 0, isHeld: false, heavyTriggered: false, source: 'none' };
+  private p2KickHold: KeyHoldTracker = { startTime: 0, isHeld: false, heavyTriggered: false, source: 'none' };
 
   // Queued trigger flags for the current frame
   private p1PunchLight: boolean = false;
@@ -59,6 +61,49 @@ export class InputManager {
     this.setupListeners();
   }
 
+  private startAttackHold(code: string, source: 'keyboard' | 'touch'): void {
+    const now = performance.now();
+    if (code === 'KeyF' && !this.p1PunchHold.isHeld) {
+      this.p1PunchHold = { startTime: now, isHeld: true, heavyTriggered: false, source };
+    } else if (code === 'KeyG' && !this.p1KickHold.isHeld) {
+      this.p1KickHold = { startTime: now, isHeld: true, heavyTriggered: false, source };
+    } else if (code === 'KeyK' && !this.p2PunchHold.isHeld) {
+      this.p2PunchHold = { startTime: now, isHeld: true, heavyTriggered: false, source };
+    } else if (code === 'KeyL' && !this.p2KickHold.isHeld) {
+      this.p2KickHold = { startTime: now, isHeld: true, heavyTriggered: false, source };
+    }
+  }
+
+  private releaseAttackHold(code: string, fireLightIfShort: boolean): void {
+    const now = performance.now();
+
+    if (code === 'KeyF' && this.p1PunchHold.isHeld) {
+      if (fireLightIfShort && now - this.p1PunchHold.startTime < this.holdThresholdMs && !this.p1PunchHold.heavyTriggered) {
+        this.p1PunchLight = true;
+      }
+      this.p1PunchHold.isHeld = false;
+      this.p1PunchHold.source = 'none';
+    } else if (code === 'KeyG' && this.p1KickHold.isHeld) {
+      if (fireLightIfShort && now - this.p1KickHold.startTime < this.holdThresholdMs && !this.p1KickHold.heavyTriggered) {
+        this.p1KickLight = true;
+      }
+      this.p1KickHold.isHeld = false;
+      this.p1KickHold.source = 'none';
+    } else if (code === 'KeyK' && this.p2PunchHold.isHeld) {
+      if (fireLightIfShort && now - this.p2PunchHold.startTime < this.holdThresholdMs && !this.p2PunchHold.heavyTriggered) {
+        this.p2PunchLight = true;
+      }
+      this.p2PunchHold.isHeld = false;
+      this.p2PunchHold.source = 'none';
+    } else if (code === 'KeyL' && this.p2KickHold.isHeld) {
+      if (fireLightIfShort && now - this.p2KickHold.startTime < this.holdThresholdMs && !this.p2KickHold.heavyTriggered) {
+        this.p2KickLight = true;
+      }
+      this.p2KickHold.isHeld = false;
+      this.p2KickHold.source = 'none';
+    }
+  }
+
   private setupListeners(): void {
     window.addEventListener('keydown', (e: KeyboardEvent) => {
       // Prevent browser scroll or quick search
@@ -69,21 +114,7 @@ export class InputManager {
       // Prevent OS key-repeat from firing multiple attacks
       if (e.repeat) return;
 
-      const now = performance.now();
-
-      // Track hold start times
-      if (e.code === 'KeyF' && !this.p1PunchHold.isHeld) {
-        this.p1PunchHold = { startTime: now, isHeld: true, heavyTriggered: false };
-      }
-      if (e.code === 'KeyG' && !this.p1KickHold.isHeld) {
-        this.p1KickHold = { startTime: now, isHeld: true, heavyTriggered: false };
-      }
-      if (e.code === 'KeyK' && !this.p2PunchHold.isHeld) {
-        this.p2PunchHold = { startTime: now, isHeld: true, heavyTriggered: false };
-      }
-      if (e.code === 'KeyL' && !this.p2KickHold.isHeld) {
-        this.p2KickHold = { startTime: now, isHeld: true, heavyTriggered: false };
-      }
+      this.startAttackHold(e.code, 'keyboard');
 
       this.activeKeys.add(e.code);
       if (e.key === ';') {
@@ -96,40 +127,7 @@ export class InputManager {
         e.preventDefault();
       }
 
-      const now = performance.now();
-
-      // Handle Key Releases: If released before 350ms, fire Light Attack!
-      if (e.code === 'KeyF' && this.p1PunchHold.isHeld) {
-        const heldDuration = now - this.p1PunchHold.startTime;
-        if (heldDuration < this.holdThresholdMs && !this.p1PunchHold.heavyTriggered) {
-          this.p1PunchLight = true;
-        }
-        this.p1PunchHold.isHeld = false;
-      }
-
-      if (e.code === 'KeyG' && this.p1KickHold.isHeld) {
-        const heldDuration = now - this.p1KickHold.startTime;
-        if (heldDuration < this.holdThresholdMs && !this.p1KickHold.heavyTriggered) {
-          this.p1KickLight = true;
-        }
-        this.p1KickHold.isHeld = false;
-      }
-
-      if (e.code === 'KeyK' && this.p2PunchHold.isHeld) {
-        const heldDuration = now - this.p2PunchHold.startTime;
-        if (heldDuration < this.holdThresholdMs && !this.p2PunchHold.heavyTriggered) {
-          this.p2PunchLight = true;
-        }
-        this.p2PunchHold.isHeld = false;
-      }
-
-      if (e.code === 'KeyL' && this.p2KickHold.isHeld) {
-        const heldDuration = now - this.p2KickHold.startTime;
-        if (heldDuration < this.holdThresholdMs && !this.p2KickHold.heavyTriggered) {
-          this.p2KickLight = true;
-        }
-        this.p2KickHold.isHeld = false;
-      }
+      this.releaseAttackHold(e.code, true);
 
       this.activeKeys.delete(e.code);
       if (e.key === ';') {
@@ -137,8 +135,16 @@ export class InputManager {
       }
     });
 
-    // Clear all keys on blur to prevent stuck keys
+    // Clear all inputs on blur, tab hide, page hide, or orientation change to prevent stuck inputs
     window.addEventListener('blur', () => {
+      this.reset();
+    });
+
+    window.addEventListener('pagehide', () => {
+      this.reset();
+    });
+
+    window.addEventListener('orientationchange', () => {
       this.reset();
     });
 
@@ -149,12 +155,54 @@ export class InputManager {
     });
   }
 
+  /**
+   * Set or release a virtual (touch) input mapped to a standard game key code.
+   * Supports simultaneous multi-touch across both players and 350ms light/heavy attack holds.
+   */
+  public setVirtualKey(code: string, isDown: boolean): void {
+    if (isDown) {
+      if (!this.activeVirtualKeys.has(code)) {
+        this.activeVirtualKeys.add(code);
+        this.startAttackHold(code, 'touch');
+      }
+    } else {
+      if (this.activeVirtualKeys.has(code)) {
+        this.activeVirtualKeys.delete(code);
+        this.releaseAttackHold(code, true);
+      }
+    }
+  }
+
+  /**
+   * Cancels a virtual (touch) input without firing a light attack (used on pointercancel/blur/rotate).
+   */
+  public cancelVirtualKey(code: string): void {
+    if (this.activeVirtualKeys.has(code)) {
+      this.activeVirtualKeys.delete(code);
+      this.releaseAttackHold(code, false);
+    }
+  }
+
+  /**
+   * Clears all active virtual touch inputs without firing phantom attacks.
+   */
+  public clearVirtualInputs(): void {
+    for (const code of Array.from(this.activeVirtualKeys)) {
+      this.activeVirtualKeys.delete(code);
+      this.releaseAttackHold(code, false);
+    }
+    if (this.p1PunchHold.source === 'touch') this.p1PunchHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: 'none' };
+    if (this.p1KickHold.source === 'touch') this.p1KickHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: 'none' };
+    if (this.p2PunchHold.source === 'touch') this.p2PunchHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: 'none' };
+    if (this.p2KickHold.source === 'touch') this.p2KickHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: 'none' };
+  }
+
   public isKeyDown(code: string): boolean {
-    return this.activeKeys.has(code);
+    return this.activeKeys.has(code) || this.activeVirtualKeys.has(code);
   }
 
   public isKeyJustPressed(code: string): boolean {
-    return this.activeKeys.has(code) && !this.prevKeys.has(code);
+    return this.isKeyDown(code) && !this.prevCombinedKeys.has(code);
   }
 
   public getPlayer1Actions(): PlayerActions {
@@ -283,16 +331,17 @@ export class InputManager {
   }
 
   public update(): void {
-    this.prevKeys = new Set(this.activeKeys);
+    this.prevCombinedKeys = new Set([...this.activeKeys, ...this.activeVirtualKeys]);
   }
 
   public reset(): void {
     this.activeKeys.clear();
-    this.prevKeys.clear();
-    this.p1PunchHold = { startTime: 0, isHeld: false, heavyTriggered: false };
-    this.p1KickHold = { startTime: 0, isHeld: false, heavyTriggered: false };
-    this.p2PunchHold = { startTime: 0, isHeld: false, heavyTriggered: false };
-    this.p2KickHold = { startTime: 0, isHeld: false, heavyTriggered: false };
+    this.activeVirtualKeys.clear();
+    this.prevCombinedKeys.clear();
+    this.p1PunchHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: 'none' };
+    this.p1KickHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: 'none' };
+    this.p2PunchHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: 'none' };
+    this.p2KickHold = { startTime: 0, isHeld: false, heavyTriggered: false, source: 'none' };
     this.p1PunchLight = false;
     this.p1PunchHeavy = false;
     this.p1KickLight = false;

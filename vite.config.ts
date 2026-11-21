@@ -4,7 +4,14 @@ export default defineConfig({
   server: {
     port: 3000,
     open: false,
-    host: true
+    host: true,
+    allowedHosts: ['axentra.bond', 'www.axentra.bond', '.axentra.bond', true]
+  },
+  preview: {
+    port: 3000,
+    open: false,
+    host: true,
+    allowedHosts: ['axentra.bond', 'www.axentra.bond', '.axentra.bond', true]
   },
   build: {
     target: 'esnext'

@@ -5,6 +5,7 @@ import { CollisionSystem } from '../src/game/CollisionSystem.ts';
 import { MatchManager } from '../src/game/MatchManager.ts';
 import { AudioManager } from '../src/game/AudioManager.ts';
 import { UIManager } from '../src/ui/UIManager.ts';
+import { InputManager } from '../src/game/InputManager.ts';
 
 // Mock DOM environment for headless testing
 function setupMockDOM() {
@@ -318,5 +319,36 @@ f1.health = 0;
 f2.health = 0; // Simultaneous KO
 match.update(0.016, f1, f2);
 assert(match.p1Wins === 0 && match.p2Wins === 0, 'Simultaneous KO produces DRAW, no point awarded');
+
+// TEST 19: Mobile Dual Touch Controls, Simultaneous Inputs, Attack Holds & Stuck-Input Reset
+console.log('\n--- TEST 19: Mobile Multi-Touch, Attack Holds & Stuck-Input Clearing ---');
+const inputMgr = new InputManager();
+// Simultaneous P1 Move Right + Crouch & P2 Move Left + Block + Special
+inputMgr.setVirtualKey('KeyD', true);
+inputMgr.setVirtualKey('ArrowLeft', true);
+inputMgr.setVirtualKey('KeyO', true);
+inputMgr.setVirtualKey('Semicolon', true);
+const p1Sim = inputMgr.getPlayer1Actions();
+const p2Sim = inputMgr.getPlayer2Actions();
+assert(p1Sim.moveRight && p2Sim.moveLeft && p2Sim.block && p2Sim.specialTriggered, 'Simultaneous P1 & P2 virtual touch actions register together');
+inputMgr.update();
+
+// Touch short tap fires Light Punch on release
+inputMgr.setVirtualKey('KeyF', true);
+inputMgr.setVirtualKey('KeyF', false);
+const p1Light = inputMgr.getPlayer1Actions();
+assert(p1Light.punchLightTriggered && p1Light.punchTriggered, 'Short touch tap on Punch fires Light Punch');
+
+// Cancelled touch does NOT fire phantom Light Punch and clears stuck movement
+inputMgr.setVirtualKey('KeyG', true);
+inputMgr.cancelVirtualKey('KeyG');
+const p1Cancelled = inputMgr.getPlayer1Actions();
+assert(!p1Cancelled.kickTriggered && !p1Cancelled.kick, 'Cancelled touch clears kick hold without phantom attack');
+
+// clearVirtualInputs / reset clears all stuck inputs (rotation, blur, pause)
+inputMgr.reset();
+const p1Cleared = inputMgr.getPlayer1Actions();
+const p2Cleared = inputMgr.getPlayer2Actions();
+assert(!p1Cleared.moveRight && !p2Cleared.moveLeft && !p2Cleared.block, 'Reset clears all stuck virtual touch inputs');
 
 console.log('\n🎉 ALL STEP 2 TESTS PASSED SUCCESSFULLY! 100% SPEC COMPLIANCE.\n');
