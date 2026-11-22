@@ -13,19 +13,29 @@ interface ActivePointerBinding {
  */
 export class TouchControls {
   private input: InputManager;
-  private container: HTMLElement | null;
+  private versusContainer: HTMLElement | null = null;
+  private careerContainer: HTMLElement | null = null;
+  private containers: HTMLElement[] = [];
   private activePointers: Map<number, ActivePointerBinding> = new Map();
 
   constructor(input: InputManager) {
     this.input = input;
-    this.container = typeof document !== 'undefined' ? document.getElementById('touch-controls-layer') : null;
+    if (typeof document !== 'undefined') {
+      this.versusContainer = document.getElementById('touch-controls-layer');
+      this.careerContainer = document.getElementById('career-touch-layer');
+      if (this.versusContainer) this.containers.push(this.versusContainer);
+      if (this.careerContainer) this.containers.push(this.careerContainer);
+    }
     this.init();
   }
 
   private init(): void {
-    if (!this.container || typeof window === 'undefined') return;
+    if (this.containers.length === 0 || typeof window === 'undefined') return;
 
-    const buttons = this.container.querySelectorAll<HTMLElement>('.touch-btn[data-key]');
+    const buttons: HTMLElement[] = [];
+    for (const c of this.containers) {
+      c.querySelectorAll<HTMLElement>('.touch-btn[data-key]').forEach((b) => buttons.push(b));
+    }
     buttons.forEach((btn) => {
       const code = btn.dataset.key;
       if (!code) return;
@@ -119,9 +129,13 @@ export class TouchControls {
     this.input.clearVirtualInputs();
   }
 
-  public setVisible(visible: boolean): void {
-    if (!this.container) return;
-    this.container.classList.toggle('hidden', !visible);
+  public setVisible(visible: boolean, mode: 'versus' | 'career' = 'versus'): void {
+    if (this.versusContainer) {
+      this.versusContainer.classList.toggle('hidden', !(visible && mode === 'versus'));
+    }
+    if (this.careerContainer) {
+      this.careerContainer.classList.toggle('hidden', !(visible && mode === 'career'));
+    }
     if (!visible) {
       this.clearAllTouches();
     }

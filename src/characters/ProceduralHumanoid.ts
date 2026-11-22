@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CharacterConfig } from './CharacterConfig';
+import { Aynur2DRig } from './Aynur2DRig';
 
 export interface ArticulatedBones {
   root: THREE.Group;
@@ -32,7 +33,7 @@ export interface CharacterMeshResult {
 export class ProceduralHumanoid {
   private static avatarTextureCache: Map<string, THREE.Texture> = new Map();
 
-  public static create(config: CharacterConfig): CharacterMeshResult {
+  public static create(config: CharacterConfig, useGameplayAvatar: boolean = false): CharacterMeshResult {
     const root = new THREE.Group();
     root.name = `fighter_${config.id}`;
 
@@ -353,14 +354,23 @@ export class ProceduralHumanoid {
     // Scale configuration
     root.scale.set(app.scale.x, app.scale.y, app.scale.z);
 
-    // For custom characters with an avatar asset (e.g. Aynur, Sevil), use the exact existing avatar asset in both 3D preview (Area 2) and gameplay
+    // For custom characters with an avatar asset, use the exact existing avatar asset in 3D preview (Area 2) and attach the data-driven articulated rig in gameplay when gameplayAvatarPath is configured
     if (config.previewImagePath || config.id === 'aynur' || config.id === 'sevil') {
       hips.traverse((child: THREE.Object3D) => {
         if ((child as THREE.Mesh).isMesh) {
           child.visible = false;
         }
       });
-      ProceduralHumanoid.attachAynurAvatarPlane(root, config.previewImagePath || config.portraitPath);
+      const useSideGameplayArt = useGameplayAvatar && !!config.gameplayAvatarPath;
+      const texturePath = useSideGameplayArt
+        ? config.gameplayAvatarPath!
+        : (config.previewImagePath || config.portraitPath);
+      ProceduralHumanoid.attachAynurAvatarPlane(
+        root,
+        texturePath,
+        useSideGameplayArt,
+        config.id
+      );
     }
 
     // Hitboxes
@@ -560,16 +570,21 @@ export class ProceduralHumanoid {
    * preserving the identical face, hair, clothing, colors, proportions, and pixel-art style
    * in both Character Select (Area 2) and actual gameplay.
    */
-  private static attachAynurAvatarPlane(root: THREE.Group, texturePath: string): void {
+  private static attachAynurAvatarPlane(
+    root: THREE.Group,
+    texturePath: string,
+    attachArticulatedRig: boolean = false,
+    fighterId: string = 'aynur'
+  ): void {
     const avatarGroup = new THREE.Group();
     avatarGroup.name = 'aynur_avatar_group';
     avatarGroup.position.set(0, 0, 0);
 
-    // Aspect ratio of /assets/characters/aynur/preview.webp is 600 x 778
+    // Aspect ratio of 600 x 778
     const planeH = 2.32;
     const planeW = planeH * (600 / 778);
     const planeGeo = new THREE.PlaneGeometry(planeW, planeH);
-    // Translate so Aynur's shoes in the image (v ~ 0.108 from bottom) stand directly on y = 0
+    // Translate so fighter's shoes in the image (v ~ 0.108 from bottom) stand directly on y = 0
     planeGeo.translate(0, planeH * 0.5 - 0.25, 0);
 
     const planeMat = new THREE.MeshBasicMaterial({
@@ -608,6 +623,11 @@ export class ProceduralHumanoid {
     const avatarMesh = new THREE.Mesh(planeGeo, planeMat);
     avatarMesh.name = 'aynur_avatar_plane';
     avatarGroup.add(avatarMesh);
+
+    if (attachArticulatedRig) {
+      Aynur2DRig.attach(avatarGroup, texturePath, fighterId);
+    }
+
     root.add(avatarGroup);
   }
 }

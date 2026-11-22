@@ -54,6 +54,7 @@ export class InputManager {
     'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyR',
     'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
     'KeyK', 'KeyL', 'Semicolon', 'KeyO',
+    'KeyJ', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyE',
     'Space'
   ]);
 
@@ -327,6 +328,71 @@ export class InputManager {
       kickHeavyTriggered,
       specialTriggered,
       jumpTriggered
+    };
+  }
+
+  /**
+   * Solo Career Mode input mapping:
+   * - Move (Left/Right + Up/Down depth, including diagonals): WASD or Arrow Keys
+   * - Separate Jump: Space, KeyX, or KeyK
+   * - Punch / Pickup / Weapon: KeyF, KeyJ, or KeyZ
+   * - Kick: KeyG or KeyL
+   * - Police Backup Call: KeyH, KeyC, KeyV, or KeyE
+   */
+  public getCareerActions(): {
+    moveLeft: boolean;
+    moveRight: boolean;
+    moveUp: boolean;
+    moveDown: boolean;
+    jumpTriggered: boolean;
+    punchTriggered: boolean;
+    kickTriggered: boolean;
+    backupTriggered: boolean;
+  } {
+    const moveLeft = this.isKeyDown('KeyA') || this.isKeyDown('ArrowLeft');
+    const moveRight = this.isKeyDown('KeyD') || this.isKeyDown('ArrowRight');
+    const moveUp = this.isKeyDown('KeyW') || this.isKeyDown('ArrowUp');
+    const moveDown = this.isKeyDown('KeyS') || this.isKeyDown('ArrowDown');
+
+    const jumpTriggered =
+      this.isKeyJustPressed('Space') ||
+      this.isKeyJustPressed('KeyX') ||
+      this.isKeyJustPressed('KeyK');
+
+    const punchTriggered =
+      this.isKeyJustPressed('KeyF') ||
+      this.isKeyJustPressed('KeyJ') ||
+      this.isKeyJustPressed('KeyZ');
+
+    const kickTriggered =
+      this.isKeyJustPressed('KeyG') ||
+      this.isKeyJustPressed('KeyL');
+
+    const backupTriggered =
+      this.isKeyJustPressed('KeyH') ||
+      this.isKeyJustPressed('KeyC') ||
+      this.isKeyJustPressed('KeyV') ||
+      this.isKeyJustPressed('KeyE');
+
+    // Clear queued versus hold flags so Career inputs don't leak into Versus later
+    this.p1PunchLight = false;
+    this.p1PunchHeavy = false;
+    this.p1KickLight = false;
+    this.p1KickHeavy = false;
+    this.p2PunchLight = false;
+    this.p2PunchHeavy = false;
+    this.p2KickLight = false;
+    this.p2KickHeavy = false;
+
+    return {
+      moveLeft,
+      moveRight,
+      moveUp,
+      moveDown,
+      jumpTriggered,
+      punchTriggered,
+      kickTriggered,
+      backupTriggered
     };
   }
 

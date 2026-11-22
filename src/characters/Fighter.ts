@@ -61,6 +61,12 @@ export class Fighter {
   // Hit stop micro freeze frame
   public hitStopTimer: number = 0;
 
+  // Independent alternating strike-side trackers (advance only on accepted attacks)
+  private nextPunchSide: 0 | 1 = 0;
+  private nextKickSide: 0 | 1 = 0;
+  /** When true (e.g. holding a melee weapon in the lead hand), grounded punches always swing the lead weapon-carrying hand */
+  public forceLeadPunchHand: boolean = false;
+
   // Hurtbox Bounds (World-space approximations for collision & attacks)
   public hurtboxRadius: number = 0.45;
   public hurtboxHeight: number = 1.85;
@@ -69,8 +75,8 @@ export class Fighter {
     this.playerId = playerId;
     this.config = config;
 
-    // Use loaded custom model or procedural fallback
-    this.meshResult = customMeshResult || ProceduralHumanoid.create(config);
+    // Use loaded custom model or procedural fallback (in-match gameplay avatar enabled)
+    this.meshResult = customMeshResult || ProceduralHumanoid.create(config, true);
     this.root = this.meshResult.root;
     this.anim = new AnimationController(this.meshResult.bones);
 
@@ -96,9 +102,16 @@ export class Fighter {
     this.hitStopTimer = 0;
     this.isKnockedOut = false;
     this.isVictorious = false;
+    this.nextPunchSide = 0;
+    this.nextKickSide = 0;
+    this.forceLeadPunchHand = false;
 
     this.root.position.copy(this.position);
     this.updateFacing();
+    this.anim.snapVisualFacing(this.facing);
+    this.anim.resetLocomotionState();
+    this.anim.setActivePunchSide(0);
+    this.anim.setActiveKickSide(0);
     this.anim.play('idle', true);
   }
 
@@ -108,6 +121,7 @@ export class Fighter {
       this.root.rotation.y = 0;
       const absScaleX = Math.abs(avatarGroup.scale.x) || 1;
       avatarGroup.scale.x = this.facing === 1 ? absScaleX : -absScaleX;
+      this.anim?.snapVisualFacing(this.facing);
       return;
     }
     // 2.5D angled side-view: face right (+X) at +70 deg, face left (-X) at -70 deg so front/3-quarter details face the camera!
@@ -121,7 +135,14 @@ export class Fighter {
     const shouldFace: 1 | -1 = opponentX > this.position.x ? 1 : -1;
     if (this.facing !== shouldFace) {
       this.facing = shouldFace;
-      this.updateFacing();
+      const avatarGroup = this.root.getObjectByName('aynur_avatar_group');
+      const rigGroup = avatarGroup?.getObjectByName('aynur_rig_group');
+      if (avatarGroup && rigGroup) {
+        this.root.rotation.y = 0;
+        this.anim.triggerVisualTurn(this.facing);
+      } else {
+        this.updateFacing();
+      }
     }
   }
 
@@ -210,6 +231,7 @@ export class Fighter {
     if (heavy) {
       return this.punchHeavy();
     }
+    if (this.cannotAttack()) return false;
     // Legacy light punch for compatibility with tests
     const attack: AttackInfo = {
       type: 'punch',
@@ -237,6 +259,7 @@ export class Fighter {
     if (heavy) {
       return this.kickHeavy();
     }
+    if (this.cannotAttack()) return false;
     // Legacy light kick for compatibility with tests
     const attack: AttackInfo = {
       type: 'kick',
@@ -442,6 +465,20 @@ export class Fighter {
     this.attackTimer = 0;
     this.hasHit = false;
 
+    // Independent strike-side alternation on accepted grounded punches & kicks only
+    if (animState === 'punch' || animState === 'punch_light' || animState === 'punch_heavy') {
+      if (this.forceLeadPunchHand) {
+        // Ensure the weapon-carrying lead hand supplies the visible weapon swing while equipped
+        this.anim.setActivePunchSide(0);
+      } else {
+        this.anim.setActivePunchSide(this.nextPunchSide);
+        this.nextPunchSide = this.nextPunchSide === 0 ? 1 : 0;
+      }
+    } else if (animState === 'kick' || animState === 'kick_light' || animState === 'kick_heavy') {
+      this.anim.setActiveKickSide(this.nextKickSide);
+      this.nextKickSide = this.nextKickSide === 0 ? 1 : 0;
+    }
+
     if (this.isGrounded) {
       // Forward momentum nudge for heavy and special attacks
       if (attack.type === 'punch_heavy') {
@@ -549,7 +586,11 @@ export class Fighter {
     this.anim.play(vicAnim, true);
   }
 
-  public update(dt: number, arenaHalfWidth: number): void {
+  public update(
+    dt: number,
+    arenaHalfWidth: number,
+    locomotionOverride?: { vz: number; mode: 'career' }
+  ): void {
     // 1. Cooldowns
     if (this.specialCooldown > 0) {
       this.specialCooldown = Math.max(0, this.specialCooldown - dt);
@@ -624,6 +665,15 @@ export class Fighter {
 
     this.position.z = 0;
     this.root.position.copy(this.position);
+    this.anim.setLocomotionContext({
+      vx: this.velocity.x,
+      vz: locomotionOverride ? locomotionOverride.vz : 0,
+      vy: this.velocity.y,
+      posY: this.position.y,
+      isGrounded: this.isGrounded,
+      facing: this.facing,
+      mode: locomotionOverride ? locomotionOverride.mode : 'versus'
+    });
     this.anim.update(dt);
   }
 

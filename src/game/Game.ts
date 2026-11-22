@@ -11,8 +11,17 @@ import { TouchControls } from '../ui/TouchControls';
 import { Fighter } from '../characters/Fighter';
 import { FighterFactory } from '../characters/FighterFactory';
 import { CharacterConfig, CHARACTERS_REGISTRY } from '../characters/CharacterConfig';
+import { CareerMode, CareerMissionId } from './CareerMode';
 
-export type GameState = 'MENU' | 'CHAR_SELECT' | 'VS' | 'BATTLE' | 'VICTORY';
+export type GameState =
+  | 'MENU'
+  | 'CHAR_SELECT'
+  | 'VS'
+  | 'BATTLE'
+  | 'VICTORY'
+  | 'CAREER_SELECT'
+  | 'CAREER_PLAY'
+  | 'CAREER_RESULT';
 
 export class Game {
   private renderer: THREE.WebGLRenderer;
@@ -34,11 +43,16 @@ export class Game {
   private portraitDismissed: boolean = false;
   private touchControlsForced: boolean | null = null;
 
-  // Active Fighters
+  // Active Fighters (Versus)
   private fighter1: Fighter;
   private fighter2: Fighter;
   private p1Config: CharacterConfig;
   private p2Config: CharacterConfig;
+
+  // Solo Career Mode (isolated from Versus)
+  private career: CareerMode | null = null;
+  private careerConfig: CharacterConfig = CHARACTERS_REGISTRY['aynur'];
+  private careerMissionId: CareerMissionId = 'mission_1';
 
   constructor() {
     this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -76,6 +90,9 @@ export class Game {
 
     // 5. Combat System
     this.combat = new CombatSystem(this.vfx, this.audio);
+    this.combat.comboManager.onComboUpdate = (playerId, hits, comboName) => {
+      this.ui.showCombo(playerId, hits, comboName);
+    };
 
     // 6. UI & Match Managers
     this.ui = new UIManager(this.audio, {
@@ -90,7 +107,16 @@ export class Game {
       onPauseResume: () => this.resumeBattle(),
       onPauseRestart: () => this.restartFromPause(),
       onTouchToggle: () => this.handleTouchToggle(),
-      onRotateDismiss: () => this.handleRotateDismiss()
+      onRotateDismiss: () => this.handleRotateDismiss(),
+      onCareerClicked: () => this.handleCareerClicked(),
+      onCareerDeploy: (charConfig, missionId) => this.startCareerMission(charConfig, missionId),
+      onCareerContinueNextMission: () => {
+        if (!CareerMode.isMissionUnlocked('mission_2')) return;
+        this.startCareerMission(this.careerConfig, 'mission_2');
+      },
+      onCareerRetry: () => this.handleCareerRetry(),
+      onCareerChangeFighter: () => this.handleCareerClicked(),
+      onCareerMainMenu: () => this.handleMainMenuClicked()
     });
 
     this.match = new MatchManager(this.ui, this.audio, (winnerId) => this.handleMatchEnded(winnerId));
@@ -102,7 +128,7 @@ export class Game {
       if (e.repeat) return;
       if (
         (e.code === 'Escape' || e.code === 'KeyP') &&
-        this.state === 'BATTLE' &&
+        (this.state === 'BATTLE' || this.state === 'CAREER_PLAY') &&
         !this.isOrientationPaused
       ) {
         e.preventDefault();
@@ -123,12 +149,13 @@ export class Game {
   }
 
   private syncTouchControlsVisibility(): void {
+    const isPlayState = this.state === 'BATTLE' || this.state === 'CAREER_PLAY';
     const shouldShow =
-      this.state === 'BATTLE' &&
+      isPlayState &&
       !this.isPaused &&
       !this.isOrientationPaused &&
       (this.touchControlsForced !== null ? this.touchControlsForced : this.isTouchOrMobileViewport());
-    this.touchControls.setVisible(shouldShow);
+    this.touchControls.setVisible(shouldShow, this.state === 'CAREER_PLAY' ? 'career' : 'versus');
     this.ui.setTouchToggleActive(shouldShow);
   }
 
@@ -181,7 +208,7 @@ export class Game {
   }
 
   private togglePause(): void {
-    if (this.state !== 'BATTLE') return;
+    if (this.state !== 'BATTLE' && this.state !== 'CAREER_PLAY') return;
     if (this.isPaused) {
       this.resumeBattle();
     } else {
@@ -204,12 +231,17 @@ export class Game {
   }
 
   private restartFromPause(): void {
+    if (this.state === 'CAREER_PLAY') {
+      this.handleCareerRetry();
+      return;
+    }
     this.isPaused = false;
     this.isOrientationPaused = false;
     this.touchControls.clearAllTouches();
     this.input.reset();
     this.ui.hidePauseModal();
     this.vfx.clearAll();
+    this.combat.comboManager.reset();
     this.state = 'BATTLE';
     this.ui.showGameHUD(this.p1Config.name, this.p2Config.name);
     this.match.restartSameMatch(this.fighter1, this.fighter2);
@@ -217,10 +249,95 @@ export class Game {
     this.checkOrientation();
   }
 
+  // --- SOLO CAREER FLOW HANDLERS ---
+
+  private cleanupCareer(): void {
+    if (this.career) {
+      this.arena.scene.remove(this.career.root);
+      this.career.dispose();
+      this.career = null;
+    }
+    this.arena.setArenaGeometryVisible(true);
+    this.fighter1.root.visible = true;
+    this.fighter2.root.visible = true;
+  }
+
+  private handleCareerClicked(): void {
+    this.audio.ensureContext();
+    this.cleanupCareer();
+    this.isPaused = false;
+    this.isOrientationPaused = false;
+    this.touchControls.clearAllTouches();
+    this.input.reset();
+    this.audio.stopBattleMusic();
+    this.state = 'CAREER_SELECT';
+    this.ui.showCareerSelect();
+    this.syncTouchControlsVisibility();
+  }
+
+  private startCareerMission(charConfig: CharacterConfig, missionId: CareerMissionId = 'mission_1'): void {
+    this.audio.ensureContext();
+    this.cleanupCareer();
+    this.careerConfig = charConfig;
+    this.careerMissionId = CareerMode.isMissionUnlocked(missionId) ? missionId : 'mission_1';
+    this.ui.careerMissionId = this.careerMissionId;
+    this.isPaused = false;
+    this.isOrientationPaused = false;
+    this.touchControls.clearAllTouches();
+    this.input.reset();
+    this.vfx.clearAll();
+
+    // Hide Versus fighters & Versus arena geometry while Solo Career is active
+    this.arena.setArenaGeometryVisible(false);
+    this.fighter1.root.visible = false;
+    this.fighter2.root.visible = false;
+
+    this.career = new CareerMode(
+      charConfig,
+      this.audio,
+      this.vfx,
+      (status, hudState) => {
+        this.state = 'CAREER_RESULT';
+        this.touchControls.clearAllTouches();
+        this.audio.stopBattleMusic();
+        this.ui.showCareerResult(status, hudState);
+        this.syncTouchControlsVisibility();
+      },
+      this.careerMissionId
+    );
+    this.arena.scene.add(this.career.root);
+
+    this.state = 'CAREER_PLAY';
+    this.ui.showCareerHUD();
+    this.ui.updateCareerHUD(this.career.getHUDState());
+    this.audio.startBattleMusic();
+    this.syncTouchControlsVisibility();
+  }
+
+  private handleCareerRetry(): void {
+    if (!this.career) {
+      this.startCareerMission(this.careerConfig, this.careerMissionId);
+      return;
+    }
+    this.isPaused = false;
+    this.isOrientationPaused = false;
+    this.touchControls.clearAllTouches();
+    this.input.reset();
+    this.ui.hidePauseModal();
+    this.vfx.clearAll();
+    this.career.resetMission();
+    this.state = 'CAREER_PLAY';
+    this.ui.showCareerHUD();
+    this.ui.updateCareerHUD(this.career.getHUDState());
+    this.audio.startBattleMusic();
+    this.syncTouchControlsVisibility();
+  }
+
   // --- UI FLOW HANDLERS ---
 
   private handleStartClicked(): void {
     this.audio.ensureContext();
+    this.cleanupCareer();
     this.isPaused = false;
     this.isOrientationPaused = false;
     this.touchControls.clearAllTouches();
@@ -271,6 +388,7 @@ export class Game {
     this.touchControls.clearAllTouches();
     this.input.reset();
     this.vfx.clearAll();
+    this.combat.comboManager.reset();
     this.ui.showGameHUD(this.p1Config.name, this.p2Config.name);
     this.match.startNewMatch(this.fighter1, this.fighter2);
     this.audio.startBattleMusic();
@@ -282,6 +400,7 @@ export class Game {
     this.touchControls.clearAllTouches();
     this.input.reset();
     this.vfx.clearAll();
+    this.combat.comboManager.reset();
     this.state = 'BATTLE';
     this.ui.showGameHUD(this.p1Config.name, this.p2Config.name);
     this.match.restartSameMatch(this.fighter1, this.fighter2);
@@ -290,6 +409,10 @@ export class Game {
   }
 
   private handleCharSelectClicked(): void {
+    if (this.career) {
+      this.handleCareerClicked();
+      return;
+    }
     this.isPaused = false;
     this.isOrientationPaused = false;
     this.touchControls.clearAllTouches();
@@ -302,6 +425,7 @@ export class Game {
   }
 
   private handleMainMenuClicked(): void {
+    this.cleanupCareer();
     this.isPaused = false;
     this.isOrientationPaused = false;
     this.touchControls.clearAllTouches();
@@ -337,6 +461,10 @@ export class Game {
       this.updateCharSelectInput();
     } else if (this.state === 'BATTLE' && !this.isPaused && !this.isOrientationPaused) {
       this.updateBattle(dt);
+    } else if (this.state === 'CAREER_PLAY' && this.career && !this.isPaused && !this.isOrientationPaused) {
+      const careerActions = this.input.getCareerActions();
+      this.career.update(dt, careerActions);
+      this.ui.updateCareerHUD(this.career.getHUDState());
     }
 
     // UI Updates (e.g. 3D Character Previews)
@@ -344,8 +472,14 @@ export class Game {
 
     // 2. Scene & Lighting Animations
     if (!this.isPaused && !this.isOrientationPaused) {
-      this.arena.update(dt, this.cameraCtrl.camera.position.x);
-      this.cameraCtrl.update(dt, this.fighter1, this.fighter2, this.arena.arenaHalfWidth);
+      if ((this.state === 'CAREER_PLAY' || this.state === 'CAREER_RESULT') && this.career) {
+        const cx = this.career.cameraX;
+        this.cameraCtrl.camera.position.set(cx, 4.15, 10.6);
+        this.cameraCtrl.camera.lookAt(cx, 1.35, -0.35);
+      } else {
+        this.arena.update(dt, this.cameraCtrl.camera.position.x);
+        this.cameraCtrl.update(dt, this.fighter1, this.fighter2, this.arena.arenaHalfWidth);
+      }
       this.vfx.update(dt, this.cameraCtrl.camera);
     }
 

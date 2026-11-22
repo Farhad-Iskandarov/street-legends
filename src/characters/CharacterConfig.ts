@@ -40,6 +40,7 @@ export interface CharacterConfig {
   avatarIcon: string;
   portraitPath: string;
   previewImagePath?: string;
+  gameplayAvatarPath?: string;
   modelPath: string; // e.g., '/assets/characters/aynur/model.glb'
   positionOffset: { x: number; y: number; z: number };
   scale: { x: number; y: number; z: number };
@@ -79,6 +80,7 @@ export const CHARACTERS_REGISTRY: Record<string, CharacterConfig> = {
     avatarIcon: '🥊',
     portraitPath: '/assets/characters/tacir/preview.webp',
     previewImagePath: '/assets/characters/tacir/preview.webp',
+    gameplayAvatarPath: '/assets/characters/tacir/gameplay_side.png',
     modelPath: '/assets/characters/tacir/model.glb',
     positionOffset: { x: 0, y: 0, z: 0 },
     scale: { x: 0.96, y: 1.0, z: 0.96 },
@@ -141,6 +143,7 @@ export const CHARACTERS_REGISTRY: Record<string, CharacterConfig> = {
     avatarIcon: '🥊',
     portraitPath: '/assets/characters/farhad/preview.webp',
     previewImagePath: '/assets/characters/farhad/preview.webp',
+    gameplayAvatarPath: '/assets/characters/farhad/gameplay_side.png',
     modelPath: '/assets/characters/farhad/model.glb',
     positionOffset: { x: 0, y: 0, z: 0 },
     scale: { x: 0.96, y: 1.0, z: 0.96 },
@@ -203,6 +206,7 @@ export const CHARACTERS_REGISTRY: Record<string, CharacterConfig> = {
     avatarIcon: '🐒',
     portraitPath: '/assets/characters/rufat/preview.webp',
     previewImagePath: '/assets/characters/rufat/preview.webp',
+    gameplayAvatarPath: '/assets/characters/rufat/gameplay_side.png',
     modelPath: '/assets/characters/rufat/model.glb',
     positionOffset: { x: 0, y: 0, z: 0 },
     scale: { x: 0.96, y: 1.0, z: 0.96 },
@@ -265,6 +269,7 @@ export const CHARACTERS_REGISTRY: Record<string, CharacterConfig> = {
     avatarIcon: '🌸',
     portraitPath: '/assets/characters/aynur/preview.webp',
     previewImagePath: '/assets/characters/aynur/preview.webp',
+    gameplayAvatarPath: '/assets/characters/aynur/gameplay_side.png',
     modelPath: '/assets/characters/aynur/model.glb',
     positionOffset: { x: 0, y: 0, z: 0 },
     scale: { x: 0.96, y: 1.0, z: 0.96 },
@@ -328,6 +333,7 @@ export const CHARACTERS_REGISTRY: Record<string, CharacterConfig> = {
     avatarIcon: '🌼',
     portraitPath: '/assets/characters/sevil/preview.webp',
     previewImagePath: '/assets/characters/sevil/preview.webp',
+    gameplayAvatarPath: '/assets/characters/sevil/gameplay_side.png',
     modelPath: '/assets/characters/sevil/model.glb',
     positionOffset: { x: 0, y: 0, z: 0 },
     scale: { x: 0.96, y: 1.0, z: 0.96 },

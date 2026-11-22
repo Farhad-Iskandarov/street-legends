@@ -1,4 +1,5 @@
 import { ArticulatedBones } from './ProceduralHumanoid';
+import { FIGHTER_RIG_CONFIGS, FighterMotionProfile } from './Aynur2DRig';
 
 export type AnimationState =
   | 'idle'
@@ -43,6 +44,58 @@ interface BoneTransform {
 
 type Pose = Partial<Record<keyof ArticulatedBones, BoneTransform>>;
 
+export interface LocomotionContext {
+  vx: number;
+  vz: number;
+  vy: number;
+  posY: number;
+  isGrounded: boolean;
+  facing: 1 | -1;
+  mode: 'versus' | 'career';
+}
+
+interface AynurRigPose {
+  rigY: number;
+  torsoX: number;
+  torsoY: number;
+  torsoRot: number;
+  leadArmX: number;
+  leadArmRot: number;
+  leadForearmRot: number;
+  rearArmX: number;
+  rearArmRot: number;
+  rearForearmRot: number;
+  leadThighX: number;
+  leadThighY: number;
+  leadThighRot: number;
+  leadShinRot: number;
+  rearThighX: number;
+  rearThighY: number;
+  rearThighRot: number;
+  rearShinRot: number;
+}
+
+const ZERO_RIG_POSE: AynurRigPose = {
+  rigY: 0,
+  torsoX: 0,
+  torsoY: 0,
+  torsoRot: 0,
+  leadArmX: 0,
+  leadArmRot: 0,
+  leadForearmRot: 0,
+  rearArmX: 0,
+  rearArmRot: 0,
+  rearForearmRot: 0,
+  leadThighX: 0,
+  leadThighY: 0,
+  leadThighRot: 0,
+  leadShinRot: 0,
+  rearThighX: 0,
+  rearThighY: 0,
+  rearThighRot: 0,
+  rearShinRot: 0
+};
+
 export class AnimationController {
   private bones: ArticulatedBones;
   private currentState: AnimationState = 'idle';
@@ -52,10 +105,92 @@ export class AnimationController {
   private transitionDuration: number = 0.10;
 
   private defaultHipsY: number = 0.95;
+  private visualFacingTarget: 1 | -1 = 1;
+  private visualFacingPrev: 1 | -1 = 1;
+  private visualFacingCurrent: number = 1;
+  private visualTurnTimer: number = 0;
+  private readonly visualTurnDuration: number = 0.15;
+
+  // Independent alternating strike-side state (0 = lead, 1 = rear)
+  private activePunchSide: 0 | 1 = 0;
+  private activeKickSide: 0 | 1 = 0;
+
+  // Continuous locomotion & pose smoothing state for Aynur's 2D articulated rig
+  private locoCtx: LocomotionContext = {
+    vx: 0,
+    vz: 0,
+    vy: 0,
+    posY: 0,
+    isGrounded: true,
+    facing: 1,
+    mode: 'versus'
+  };
+  private walkPhase: number = 0;
+  private wasGrounded: boolean = true;
+  private landingTimer: number = 0;
+  private readonly landingDuration: number = 0.16;
+  private rigPose: AynurRigPose = { ...ZERO_RIG_POSE };
 
   constructor(bones: ArticulatedBones) {
     this.bones = bones;
     this.defaultHipsY = bones.hips.position.y;
+  }
+
+  public setLocomotionContext(ctx: LocomotionContext): void {
+    if (!this.wasGrounded && ctx.isGrounded) {
+      this.landingTimer = this.landingDuration;
+    }
+    this.wasGrounded = ctx.isGrounded;
+    this.locoCtx = ctx;
+  }
+
+  public resetLocomotionState(): void {
+    this.walkPhase = 0;
+    this.wasGrounded = true;
+    this.landingTimer = 0;
+    this.rigPose = { ...ZERO_RIG_POSE };
+  }
+
+  public snapVisualFacing(dir: 1 | -1): void {
+    this.visualFacingTarget = dir;
+    this.visualFacingPrev = dir;
+    this.visualFacingCurrent = dir;
+    this.visualTurnTimer = 0;
+  }
+
+  public triggerVisualTurn(dir: 1 | -1): void {
+    if (this.visualFacingTarget === dir) return;
+    this.visualFacingPrev = this.visualFacingTarget;
+    this.visualFacingTarget = dir;
+    this.visualTurnTimer = this.visualTurnDuration;
+  }
+
+  public getVisualFacingScale(): number {
+    return this.visualFacingCurrent;
+  }
+
+  public getTurnPhase(): 'none' | 'pivot_out' | 'front_bridge' | 'settle_in' {
+    if (this.visualTurnTimer <= 0) return 'none';
+    const p = 1 - this.visualTurnTimer / this.visualTurnDuration;
+    if (p < 0.30) return 'pivot_out';
+    if (p < 0.68) return 'front_bridge';
+    return 'settle_in';
+  }
+
+  public setActivePunchSide(side: 0 | 1): void {
+    this.activePunchSide = side;
+  }
+
+  public getActivePunchSide(): 0 | 1 {
+    return this.activePunchSide;
+  }
+
+  public setActiveKickSide(side: 0 | 1): void {
+    this.activeKickSide = side;
+  }
+
+  public getActiveKickSide(): 0 | 1 {
+    return this.activeKickSide;
   }
 
   public play(state: AnimationState, forceReset: boolean = false): void {
@@ -65,6 +200,12 @@ export class AnimationController {
     this.currentState = state;
     this.stateTime = 0;
     this.transitionAlpha = 0;
+
+    // Immediately settle any in-progress visual turn when an attack begins so strike faces logical target
+    if (state.startsWith('punch') || state.startsWith('kick') || state.startsWith('special')) {
+      this.visualTurnTimer = 0;
+      this.visualFacingCurrent = this.visualFacingTarget;
+    }
   }
 
   public getState(): AnimationState {
@@ -81,18 +222,461 @@ export class AnimationController {
       this.transitionAlpha = Math.min(1.0, this.transitionAlpha + dt / this.transitionDuration);
     }
 
+    if (this.visualTurnTimer > 0) {
+      this.visualTurnTimer = Math.max(0, this.visualTurnTimer - dt);
+      const phase = this.getTurnPhase();
+      if (phase === 'pivot_out') {
+        this.visualFacingCurrent = this.visualFacingPrev * 0.92;
+      } else if (phase === 'front_bridge') {
+        this.visualFacingCurrent = this.visualFacingTarget * 0.96;
+      } else {
+        this.visualFacingCurrent = this.visualFacingTarget * 1.0;
+      }
+    } else {
+      this.visualFacingCurrent = this.visualFacingTarget;
+    }
+
+    if (this.landingTimer > 0) {
+      this.landingTimer = Math.max(0, this.landingTimer - dt);
+    }
+
+    // Advance continuous distance-driven stride phase during locomotion (zero foot skating)
+    if (this.currentState === 'walk_forward' || this.currentState === 'walk_backward') {
+      const dirSign = this.currentState === 'walk_forward' ? 1 : -1;
+      const planarSpeed = Math.hypot(this.locoCtx.vx, this.locoCtx.vz);
+      const effectiveSpeed = planarSpeed > 0.25 ? planarSpeed : 6.4;
+      this.walkPhase += dt * effectiveSpeed * 1.48 * dirSign;
+    }
+
     const currentPose = this.samplePose(this.currentState, this.stateTime);
     const prevPose = this.samplePose(this.previousState, this.stateTime);
 
     this.applyBlendedPose(prevPose, currentPose, this.transitionAlpha);
-    this.updateAvatarSprite(this.stateTime);
+    this.updateAvatarSprite(this.stateTime, dt);
   }
 
-  private updateAvatarSprite(t: number): void {
+  private isAynurPilotedState(state: AnimationState): boolean {
+    return (
+      state === 'idle' ||
+      state === 'walk_forward' ||
+      state === 'walk_backward' ||
+      state === 'jump' ||
+      state === 'punch' ||
+      state === 'punch_light' ||
+      state === 'punch_heavy' ||
+      state === 'kick' ||
+      state === 'kick_light' ||
+      state === 'kick_heavy' ||
+      state === 'hurt' ||
+      state === 'hurt_high' ||
+      state === 'hurt_low' ||
+      state === 'hurt_heavy'
+    );
+  }
+
+  private sampleAttackExtension(t: number, activeStart: number, activeEnd: number, duration: number): number {
+    if (t <= 0 || t >= duration) return 0;
+    if (t < activeStart) {
+      const p = t / activeStart;
+      return 1 - Math.pow(1 - p, 2);
+    }
+    if (t <= activeEnd) {
+      const winP = (t - activeStart) / Math.max(0.001, activeEnd - activeStart);
+      return 1.0 + Math.sin(winP * Math.PI) * 0.04;
+    }
+    const recP = (t - activeEnd) / Math.max(0.001, duration - activeEnd);
+    return Math.max(0, 1 - recP * recP);
+  }
+
+  private updateAynurArticulatedRig(rigGroup: import('three').Object3D, t: number, dt: number): void {
+    const torsoGroup = rigGroup.getObjectByName('aynur_torso_group');
+    const leadUpperArm = rigGroup.getObjectByName('aynur_lead_upper_arm');
+    const leadForearm = rigGroup.getObjectByName('aynur_lead_forearm');
+    const rearUpperArm = rigGroup.getObjectByName('aynur_rear_upper_arm');
+    const rearForearm = rigGroup.getObjectByName('aynur_rear_forearm');
+    const leadThigh = rigGroup.getObjectByName('aynur_lead_thigh');
+    const leadShin = rigGroup.getObjectByName('aynur_lead_shin');
+    const rearThigh = rigGroup.getObjectByName('aynur_rear_thigh');
+    const rearShin = rigGroup.getObjectByName('aynur_rear_shin');
+
+    if (
+      !torsoGroup || !leadUpperArm || !leadForearm ||
+      !rearUpperArm || !rearForearm ||
+      !leadThigh || !leadShin || !rearThigh || !rearShin
+    ) {
+      return;
+    }
+
+    const target: AynurRigPose = { ...ZERO_RIG_POSE };
+    let blendRate = 16.0;
+    let elevateRearLeg = false;
+    const landComp = this.landingTimer > 0 ? Math.sin((this.landingTimer / this.landingDuration) * Math.PI) : 0;
+    const profile: FighterMotionProfile =
+      (rigGroup.userData.motionProfile as FighterMotionProfile) || FIGHTER_RIG_CONFIGS.aynur.motion;
+
+    switch (this.currentState) {
+      case 'idle': {
+        const breathe = Math.sin(t * profile.idleFreq);
+        target.torsoY = breathe * profile.idleTorsoAmp;
+        target.torsoRot = breathe * (profile.idleTorsoAmp * 1.14);
+        target.leadArmRot = Math.sin(t * profile.idleFreq - 0.5) * profile.idleArmAmp;
+        target.leadForearmRot = -Math.sin(t * profile.idleFreq - 0.5) * (profile.idleArmAmp * 0.78);
+        target.rearArmRot = -Math.sin(t * profile.idleFreq - 0.3) * (profile.idleArmAmp * 0.78);
+        target.rearForearmRot = Math.sin(t * profile.idleFreq - 0.3) * (profile.idleArmAmp * 0.67);
+
+        // Cushion landing compression into knees & hips
+        if (landComp > 0) {
+          target.rigY -= 0.10 * landComp;
+          target.torsoRot -= 0.07 * landComp;
+          target.leadThighRot += 0.18 * landComp;
+          target.leadShinRot -= 0.34 * landComp;
+          target.rearThighRot += 0.14 * landComp;
+          target.rearShinRot -= 0.30 * landComp;
+          target.leadArmRot -= 0.08 * landComp;
+        }
+        blendRate = 15.0;
+        break;
+      }
+
+      case 'walk_forward': {
+        const s = Math.sin(this.walkPhase);
+        const c = Math.cos(this.walkPhase);
+        const planarSpeed = Math.hypot(this.locoCtx.vx, this.locoCtx.vz);
+        const depthRatio = this.locoCtx.mode === 'career' && planarSpeed > 0.1
+          ? Math.abs(this.locoCtx.vz) / planarSpeed
+          : 0;
+        const zSign = this.locoCtx.vz < -0.1 ? -1 : this.locoCtx.vz > 0.1 ? 1 : 0;
+
+        // Ground-contact pelvis arc (slight drop on double-support, rise on passing stance)
+        const strideAmp = profile.walkStrideAmp - depthRatio * 0.10;
+        const kneeLiftBonus = depthRatio * 0.16;
+
+        target.rigY = -0.022 + Math.abs(c) * (profile.walkPelvisBounce + depthRatio * 0.01) - 0.06 * landComp;
+        target.torsoX = 0.032 + Math.abs(s) * 0.018;
+        target.torsoRot = profile.walkTorsoLean + s * 0.034 + (zSign * 0.042 * depthRatio);
+
+        // Alternating stride with clear swing-leg knee flexion & planted-leg extension
+        target.leadThighRot = s * strideAmp - 0.05;
+        target.leadShinRot = -Math.max(0, -c) * (profile.walkKneeLift + kneeLiftBonus) - Math.max(0, -s) * 0.16 - 0.06;
+        target.rearThighRot = -s * strideAmp + 0.05;
+        target.rearShinRot = -Math.max(0, c) * (profile.walkKneeLift + kneeLiftBonus) - Math.max(0, s) * 0.16 - 0.06;
+
+        // Active martial-arts upper-body counter-pump (both arms)
+        target.leadArmRot = -s * profile.walkArmSwing + 0.06;
+        target.leadForearmRot = s * (profile.walkArmSwing * 0.70) - 0.05;
+        target.rearArmRot = s * (profile.walkArmSwing * 0.80);
+        target.rearForearmRot = -s * (profile.walkArmSwing * 0.50);
+        blendRate = 18.0;
+        break;
+      }
+
+      case 'walk_backward': {
+        const s = Math.sin(this.walkPhase);
+        const c = Math.cos(this.walkPhase);
+
+        // Distinct guard-up defensive backpedal: lower center of gravity, upright/braced torso, high tight guard
+        target.rigY = profile.backpedalCrouch + Math.abs(c) * 0.028 - 0.05 * landComp;
+        target.torsoX = -0.042;
+        target.torsoRot = 0.068 + s * 0.024;
+
+        target.leadThighRot = s * profile.backpedalStrideAmp + 0.06;
+        target.leadShinRot = -Math.max(0, c) * 0.46 - 0.12;
+        target.rearThighRot = -s * profile.backpedalStrideAmp - 0.04;
+        target.rearShinRot = -Math.max(0, -c) * 0.50 - 0.10;
+
+        // Raised defensive guard fist & elbow
+        target.leadArmRot = profile.backpedalGuardLift + Math.abs(s) * 0.055;
+        target.leadForearmRot = 0.22 - Math.abs(s) * 0.045;
+        target.rearArmRot = 0.14;
+        target.rearForearmRot = -0.10;
+        blendRate = 18.0;
+        break;
+      }
+
+      case 'jump': {
+        const vy = this.locoCtx.vy;
+        const kt = profile.jumpKneeTuck;
+        if (vy > 3.0) {
+          target.torsoRot = -0.08;
+          target.leadThighRot = 0.60 * kt;
+          target.leadShinRot = -0.78 * kt;
+          target.rearThighRot = -0.22;
+          target.rearShinRot = -0.45 * kt;
+          target.leadArmRot = 0.24;
+          target.leadForearmRot = 0.12;
+          target.rearArmRot = -0.18;
+        } else if (vy >= -3.0) {
+          target.torsoRot = -0.04;
+          target.leadThighRot = 0.70 * kt;
+          target.leadShinRot = -0.90 * kt;
+          target.rearThighRot = 0.32 * kt;
+          target.rearShinRot = -0.82 * kt;
+          target.leadArmRot = 0.18;
+          target.leadForearmRot = 0.16;
+          target.rearArmRot = 0.16;
+        } else {
+          target.torsoRot = -0.06;
+          target.leadThighRot = 0.26;
+          target.leadShinRot = -0.28;
+          target.rearThighRot = -0.18;
+          target.rearShinRot = -0.24;
+          target.leadArmRot = -0.08;
+          target.leadForearmRot = 0.06;
+          target.rearArmRot = -0.10;
+        }
+        blendRate = 15.0;
+        break;
+      }
+
+      case 'punch':
+      case 'punch_light':
+      case 'punch_heavy': {
+        const isHeavy = this.currentState === 'punch_heavy';
+        const activeStart = isHeavy ? 0.10 : 0.05;
+        const activeEnd = isHeavy ? 0.23 : 0.13;
+        const duration = isHeavy ? 0.36 : 0.20;
+        const ext = this.sampleAttackExtension(t, activeStart, activeEnd, duration);
+        const windup = t < activeStart * 0.45 ? Math.sin((t / (activeStart * 0.45)) * Math.PI) : 0;
+        const pm = profile.punchExtensionMult;
+        const hm = isHeavy ? profile.heavyLeanMult : 1.0;
+
+        if (this.activePunchSide === 0) {
+          // Strike A: Lead Jab (front arm extends forward, rear arm braces tight)
+          target.rigY = -(isHeavy ? 0.04 : 0.025) * ext;
+          target.torsoRot = -(isHeavy ? 0.14 : 0.09) * hm * ext + 0.04 * windup;
+          target.torsoX = (isHeavy ? 0.14 : 0.08) * hm * ext - 0.03 * windup;
+
+          target.leadArmRot = (isHeavy ? 0.72 : 0.62) * pm * ext - 0.16 * windup;
+          target.leadForearmRot = (isHeavy ? -1.36 : -1.26) * pm * ext + 0.15 * windup;
+          target.leadArmX = (isHeavy ? 0.12 : 0.08) * pm * ext;
+
+          target.rearArmRot = -0.24 * ext;
+          target.rearForearmRot = 0.18 * ext;
+
+          target.leadThighRot = (isHeavy ? 0.20 : 0.14) * ext;
+          target.leadShinRot = -(isHeavy ? 0.18 : 0.12) * ext;
+          target.rearThighRot = -(isHeavy ? 0.22 : 0.16) * ext;
+          target.rearShinRot = -(isHeavy ? 0.12 : 0.08) * ext;
+        } else {
+          // Strike B: Rear Cross (rear arm drives cleanly past chest to full target reach, lead arm pulls back to tight guard)
+          target.rigY = -(isHeavy ? 0.05 : 0.03) * ext;
+          target.torsoRot = -(isHeavy ? 0.20 : 0.14) * hm * ext + 0.06 * windup;
+          target.torsoX = (isHeavy ? 0.20 : 0.14) * hm * ext - 0.04 * windup;
+
+          target.rearArmRot = (isHeavy ? 2.22 : 2.10) * pm * ext - 0.20 * windup;
+          target.rearForearmRot = -(isHeavy ? 2.12 : 2.00) * pm * ext + 0.15 * windup;
+          target.rearArmX = (isHeavy ? 0.50 : 0.44) * pm * ext;
+
+          // Pull lead arm cleanly back into cheek/rib guard out of the cross path
+          target.leadArmRot = -0.58 * ext;
+          target.leadForearmRot = 0.52 * ext;
+          target.leadArmX = -0.14 * ext;
+
+          target.leadThighRot = (isHeavy ? 0.24 : 0.18) * ext;
+          target.leadShinRot = -(isHeavy ? 0.22 : 0.16) * ext;
+          target.rearThighRot = -(isHeavy ? 0.26 : 0.20) * ext;
+          target.rearShinRot = -(isHeavy ? 0.16 : 0.10) * ext;
+        }
+
+        blendRate = t <= activeEnd ? 38.0 : 20.0;
+        break;
+      }
+
+      case 'kick':
+      case 'kick_light':
+      case 'kick_heavy': {
+        const isHeavy = this.currentState === 'kick_heavy';
+        const isLight = this.currentState === 'kick_light';
+        const activeStart = isHeavy ? 0.12 : isLight ? 0.08 : 0.07;
+        const activeEnd = isHeavy ? 0.28 : isLight ? 0.18 : 0.15;
+        const duration = isHeavy ? 0.42 : isLight ? 0.26 : 0.25;
+        const ext = this.sampleAttackExtension(t, activeStart, activeEnd, duration);
+        const km = profile.kickExtensionMult;
+
+        if (this.activeKickSide === 0) {
+          // Kick A: Lead Front Kick (front leg snaps forward, rear leg plants)
+          target.torsoRot = (isHeavy ? 0.18 : 0.12) * ext;
+          target.leadThighRot = (isHeavy ? 1.28 : 1.02) * km * ext;
+          target.leadShinRot = (isHeavy ? 0.24 : 0.18) * km * ext;
+          target.leadThighX = (isHeavy ? 0.10 : 0.06) * km * ext;
+          target.leadThighY = (isHeavy ? 0.08 : 0.04) * ext;
+
+          target.rearThighRot = -0.12 * ext;
+          target.rearShinRot = -0.08 * ext;
+
+          target.leadArmRot = -0.16 * ext;
+          target.leadForearmRot = 0.10 * ext;
+          target.rearArmRot = 0.24 * ext;
+        } else {
+          // Kick B: Rear Power Kick (rear leg sweeps forward in foreground, hip stays tucked under jacket/tunic hem)
+          elevateRearLeg = ext > 0.05;
+          target.torsoRot = (isHeavy ? 0.24 : 0.17) * ext;
+          target.torsoX = -(isHeavy ? 0.06 : 0.04) * ext;
+
+          target.rearThighRot = (isHeavy ? 1.62 : 1.38) * km * ext;
+          target.rearShinRot = (isHeavy ? 0.32 : 0.26) * km * ext;
+          target.rearThighX = (isHeavy ? 0.14 : 0.10) * km * ext;
+          target.rearThighY = (isHeavy ? 0.04 : 0.025) * ext;
+
+          target.leadThighRot = -0.14 * ext;
+          target.leadShinRot = -0.14 * ext;
+
+          target.leadArmRot = 0.24 * ext;
+          target.leadForearmRot = 0.14 * ext;
+          target.rearArmRot = -0.26 * ext;
+        }
+
+        blendRate = t <= activeEnd ? 36.0 : 18.0;
+        break;
+      }
+
+      case 'hurt':
+      case 'hurt_high':
+      case 'hurt_low':
+      case 'hurt_heavy': {
+        const isHeavy = this.currentState === 'hurt_heavy';
+        const dur = isHeavy ? 0.32 : 0.22;
+        const p = Math.min(1.0, t / dur);
+        const recoil = Math.sin(p * Math.PI);
+
+        target.rigY = -0.03 * recoil;
+        target.torsoX = -(isHeavy ? 0.14 : 0.09) * recoil;
+        target.torsoRot = (isHeavy ? 0.18 : 0.12) * recoil;
+
+        target.leadArmRot = 0.22 * recoil;
+        target.leadForearmRot = 0.25 * recoil;
+        target.rearArmRot = 0.16 * recoil;
+        target.rearForearmRot = 0.12 * recoil;
+
+        target.leadThighRot = -0.10 * recoil;
+        target.leadShinRot = -0.16 * recoil;
+        target.rearThighRot = 0.14 * recoil;
+        target.rearShinRot = -0.22 * recoil;
+        blendRate = 32.0;
+        break;
+      }
+    }
+
+    // Layered pivot anticipation / settle when initiating or finishing a turn
+    const turnPhase = this.getTurnPhase();
+    if (turnPhase === 'pivot_out') {
+      target.rigY -= 0.04;
+      target.torsoRot -= 0.09;
+      target.leadArmRot += 0.26;
+      target.leadForearmRot += 0.30;
+      target.leadThighRot += 0.10;
+      target.leadShinRot -= 0.18;
+      target.rearThighRot -= 0.08;
+      target.rearShinRot -= 0.16;
+      blendRate = 30.0;
+    } else if (turnPhase === 'settle_in') {
+      target.rigY -= 0.025;
+      target.torsoRot += 0.06;
+      target.leadArmRot -= 0.12;
+      blendRate = 26.0;
+    }
+
+    // Frame-rate-independent exponential smoothing for fluid starts, stops, reversals & recovery
+    const alpha = dt > 0 ? Math.min(1.0, 1.0 - Math.exp(-blendRate * dt)) : 1.0;
+    const lerp = (a: number, b: number) => a + (b - a) * alpha;
+    const p = this.rigPose;
+    p.rigY = lerp(p.rigY, target.rigY);
+    p.torsoX = lerp(p.torsoX, target.torsoX);
+    p.torsoY = lerp(p.torsoY, target.torsoY);
+    p.torsoRot = lerp(p.torsoRot, target.torsoRot);
+    p.leadArmX = lerp(p.leadArmX, target.leadArmX);
+    p.leadArmRot = lerp(p.leadArmRot, target.leadArmRot);
+    p.leadForearmRot = lerp(p.leadForearmRot, target.leadForearmRot);
+    p.rearArmX = lerp(p.rearArmX, target.rearArmX);
+    p.rearArmRot = lerp(p.rearArmRot, target.rearArmRot);
+    p.rearForearmRot = lerp(p.rearForearmRot, target.rearForearmRot);
+    p.leadThighX = lerp(p.leadThighX, target.leadThighX);
+    p.leadThighY = lerp(p.leadThighY, target.leadThighY);
+    p.leadThighRot = lerp(p.leadThighRot, target.leadThighRot);
+    p.leadShinRot = lerp(p.leadShinRot, target.leadShinRot);
+    p.rearThighX = lerp(p.rearThighX, target.rearThighX);
+    p.rearThighY = lerp(p.rearThighY, target.rearThighY);
+    p.rearThighRot = lerp(p.rearThighRot, target.rearThighRot);
+    p.rearShinRot = lerp(p.rearShinRot, target.rearShinRot);
+
+    const base = rigGroup.userData.basePositions as Record<string, { x: number; y: number; z: number }> | undefined;
+    if (base) {
+      torsoGroup.position.set(base.torsoGroup.x + p.torsoX, base.torsoGroup.y + p.torsoY, base.torsoGroup.z);
+      leadUpperArm.position.set(base.leadUpperArm.x + p.leadArmX, base.leadUpperArm.y, base.leadUpperArm.z);
+      if (base.rearUpperArm) {
+        rearUpperArm.position.set(base.rearUpperArm.x + p.rearArmX, base.rearUpperArm.y, base.rearUpperArm.z);
+      }
+      leadThigh.position.set(base.leadThigh.x + p.leadThighX, base.leadThigh.y + p.leadThighY, base.leadThigh.z);
+      rearThigh.position.set(
+        base.rearThigh.x + p.rearThighX,
+        base.rearThigh.y + p.rearThighY,
+        elevateRearLeg ? 0.008 : base.rearThigh.z
+      );
+    }
+
+    rigGroup.position.set(0, p.rigY, 0);
+    torsoGroup.rotation.set(0, 0, p.torsoRot);
+    leadUpperArm.rotation.set(0, 0, p.leadArmRot);
+    leadForearm.rotation.set(0, 0, p.leadForearmRot);
+    rearUpperArm.rotation.set(0, 0, p.rearArmRot);
+    rearForearm.rotation.set(0, 0, p.rearForearmRot);
+    leadThigh.rotation.set(0, 0, p.leadThighRot);
+    leadShin.rotation.set(0, 0, p.leadShinRot);
+    rearThigh.rotation.set(0, 0, p.rearThighRot);
+    rearShin.rotation.set(0, 0, p.rearShinRot);
+
+    // Anchor ground contact shadow to floor even while airborne
+    const groundShadow = rigGroup.getObjectByName('aynur_ground_shadow');
+    if (groundShadow) {
+      const h = Math.max(0, this.locoCtx.posY);
+      groundShadow.position.y = -h - p.rigY + 0.015;
+      const sScale = Math.max(0.45, 1.0 - h * 0.14);
+      groundShadow.scale.set(sScale, sScale, 1.0);
+    }
+  }
+
+  private updateAvatarSprite(t: number, dt: number = 0.016): void {
     const avatarGroup = this.bones.root?.getObjectByName('aynur_avatar_group');
     if (!avatarGroup) return;
 
-    const dir = avatarGroup.scale.x < 0 ? -1 : 1;
+    const avatarPlane = avatarGroup.getObjectByName('aynur_avatar_plane');
+    const rigGroup = avatarGroup.getObjectByName('aynur_rig_group');
+    const turnFrontMesh = avatarGroup.getObjectByName('aynur_turn_front_mesh');
+    const dir = rigGroup ? this.visualFacingTarget : (avatarGroup.scale.x < 0 ? -1 : 1);
+    const appliedFacingScaleX = rigGroup ? this.visualFacingCurrent : dir;
+
+    // Middle beat of authored turn: show full-width original front-facing bridge pose (no flat edge-on squeeze)
+    if (
+      rigGroup &&
+      turnFrontMesh &&
+      turnFrontMesh.userData.frontReady &&
+      this.getTurnPhase() === 'front_bridge' &&
+      this.isAynurPilotedState(this.currentState)
+    ) {
+      if (avatarPlane) avatarPlane.visible = false;
+      rigGroup.visible = false;
+      turnFrontMesh.visible = true;
+      avatarGroup.position.set(0, -0.03, 0);
+      avatarGroup.rotation.set(0, 0, 0);
+      avatarGroup.scale.set(appliedFacingScaleX, 1.0, 1.0);
+      return;
+    }
+
+    if (turnFrontMesh) turnFrontMesh.visible = false;
+
+    if (rigGroup && rigGroup.userData.rigReady && this.isAynurPilotedState(this.currentState)) {
+      if (avatarPlane) avatarPlane.visible = false;
+      rigGroup.visible = true;
+      avatarGroup.position.set(0, 0, 0);
+      avatarGroup.rotation.set(0, 0, 0);
+      avatarGroup.scale.set(appliedFacingScaleX, 1.0, 1.0);
+      this.updateAynurArticulatedRig(rigGroup, t, dt);
+      return;
+    }
+
+    if (avatarPlane) avatarPlane.visible = true;
+    if (rigGroup) rigGroup.visible = false;
+
     let posX = 0;
     let posY = 0;
     let rotZ = 0;
@@ -211,7 +795,7 @@ export class AnimationController {
 
     avatarGroup.position.set(posX, posY, 0);
     avatarGroup.rotation.set(0, 0, rotZ);
-    avatarGroup.scale.set(dir * scaleX, scaleY, 1.0);
+    avatarGroup.scale.set(appliedFacingScaleX * scaleX, scaleY, 1.0);
   }
 
   private applyBlendedPose(poseA: Pose, poseB: Pose, alpha: number): void {

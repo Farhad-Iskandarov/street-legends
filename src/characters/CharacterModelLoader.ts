@@ -13,7 +13,7 @@ export class CharacterModelLoader {
    */
   public static async loadCharacterModel(config: CharacterConfig): Promise<CharacterMeshResult> {
     if (!config.modelPath || config.previewImagePath || config.id === 'aynur' || config.id === 'sevil') {
-      return ProceduralHumanoid.create(config);
+      return ProceduralHumanoid.create(config, true);
     }
 
     try {
@@ -80,7 +80,7 @@ export class CharacterModelLoader {
       };
     } catch (err) {
       console.warn(`[CharacterModelLoader] Notice: Custom model "${config.modelPath}" for ${config.name} not found or failed to load. Using procedural articulated humanoid fallback.`);
-      return ProceduralHumanoid.create(config);
+      return ProceduralHumanoid.create(config, true);
     }
   }
 

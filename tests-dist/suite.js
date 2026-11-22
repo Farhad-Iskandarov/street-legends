@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 const CHARACTERS_REGISTRY = {
   fighter_01: {
@@ -13,6 +14,7 @@ const CHARACTERS_REGISTRY = {
     avatarIcon: "🥊",
     portraitPath: "/assets/characters/tacir/preview.webp",
     previewImagePath: "/assets/characters/tacir/preview.webp",
+    gameplayAvatarPath: "/assets/characters/tacir/gameplay_side.png",
     modelPath: "/assets/characters/tacir/model.glb",
     positionOffset: { x: 0, y: 0, z: 0 },
     scale: { x: 0.96, y: 1, z: 0.96 },
@@ -77,6 +79,7 @@ const CHARACTERS_REGISTRY = {
     avatarIcon: "🥊",
     portraitPath: "/assets/characters/farhad/preview.webp",
     previewImagePath: "/assets/characters/farhad/preview.webp",
+    gameplayAvatarPath: "/assets/characters/farhad/gameplay_side.png",
     modelPath: "/assets/characters/farhad/model.glb",
     positionOffset: { x: 0, y: 0, z: 0 },
     scale: { x: 0.96, y: 1, z: 0.96 },
@@ -141,6 +144,7 @@ const CHARACTERS_REGISTRY = {
     avatarIcon: "🐒",
     portraitPath: "/assets/characters/rufat/preview.webp",
     previewImagePath: "/assets/characters/rufat/preview.webp",
+    gameplayAvatarPath: "/assets/characters/rufat/gameplay_side.png",
     modelPath: "/assets/characters/rufat/model.glb",
     positionOffset: { x: 0, y: 0, z: 0 },
     scale: { x: 0.96, y: 1, z: 0.96 },
@@ -205,6 +209,7 @@ const CHARACTERS_REGISTRY = {
     avatarIcon: "🌸",
     portraitPath: "/assets/characters/aynur/preview.webp",
     previewImagePath: "/assets/characters/aynur/preview.webp",
+    gameplayAvatarPath: "/assets/characters/aynur/gameplay_side.png",
     modelPath: "/assets/characters/aynur/model.glb",
     positionOffset: { x: 0, y: 0, z: 0 },
     scale: { x: 0.96, y: 1, z: 0.96 },
@@ -275,6 +280,7 @@ const CHARACTERS_REGISTRY = {
     avatarIcon: "🌼",
     portraitPath: "/assets/characters/sevil/preview.webp",
     previewImagePath: "/assets/characters/sevil/preview.webp",
+    gameplayAvatarPath: "/assets/characters/sevil/gameplay_side.png",
     modelPath: "/assets/characters/sevil/model.glb",
     positionOffset: { x: 0, y: 0, z: 0 },
     scale: { x: 0.96, y: 1, z: 0.96 },
@@ -348,9 +354,1186 @@ const CHARACTER_LIST = [
   CHARACTERS_REGISTRY["fighter_05"]
 ];
 
+const IMG_W = 600;
+const IMG_H = 778;
+const PLANE_H = 2.32;
+const PLANE_W = PLANE_H * (IMG_W / IMG_H);
+const FIGHTER_RIG_CONFIGS = {
+  aynur: {
+    fighterId: "aynur",
+    frontTurnPath: "/assets/characters/aynur/preview.webp",
+    weaponGrip: {
+      gripPx: [458, 244],
+      frontTurnGripPx: [392, 268],
+      pipe: { offset: [0, 0.24, -2e-3], rotZ: -0.52 },
+      knife: { offset: [0.16, 0.01, -2e-3], rotZ: 0.14 }
+    },
+    motion: {
+      idleFreq: 3.1,
+      idleTorsoAmp: 0.014,
+      idleArmAmp: 0.045,
+      walkStrideAmp: 0.4,
+      walkKneeLift: 0.6,
+      walkTorsoLean: -0.082,
+      walkArmSwing: 0.2,
+      walkPelvisBounce: 0.044,
+      backpedalCrouch: -0.042,
+      backpedalGuardLift: 0.2,
+      backpedalStrideAmp: 0.28,
+      punchExtensionMult: 1,
+      kickExtensionMult: 1,
+      heavyLeanMult: 1,
+      jumpKneeTuck: 1
+    },
+    parts: {
+      torso: {
+        key: "torso",
+        pivotPx: [276, 404],
+        polygon: [
+          [168, 72],
+          [345, 72],
+          [350, 232],
+          [342, 268],
+          [344, 336],
+          [368, 398],
+          [338, 424],
+          [276, 418],
+          [204, 412],
+          [194, 362],
+          [182, 304],
+          [178, 250],
+          [168, 235]
+        ],
+        zOffset: 7e-3,
+        occlusionZones: [
+          {
+            xMin: 206,
+            xMax: 273,
+            yMin: 302,
+            yMax: 366,
+            sampleXStart: 312,
+            sampleXSpan: 24,
+            sampleYStart: 266,
+            sampleYSpan: 36,
+            cleanSkin: true,
+            cleanDarkCuff: true
+          }
+        ]
+      },
+      leadUpperArm: {
+        key: "leadUpperArm",
+        pivotPx: [340, 268],
+        polygon: [
+          [328, 240],
+          [372, 246],
+          [414, 282],
+          [416, 326],
+          [388, 334],
+          [350, 320],
+          [330, 294]
+        ],
+        zOffset: 9e-3
+      },
+      leadForearm: {
+        key: "leadForearm",
+        pivotPx: [396, 308],
+        polygon: [
+          [376, 272],
+          [442, 218],
+          [486, 224],
+          [486, 272],
+          [444, 326],
+          [392, 334],
+          [374, 306]
+        ],
+        zOffset: 0.011
+      },
+      rearUpperArm: {
+        key: "rearUpperArm",
+        pivotPx: [212, 266],
+        polygon: [
+          [168, 238],
+          [224, 242],
+          [220, 314],
+          [194, 344],
+          [156, 338],
+          [140, 302]
+        ],
+        zOffset: 0.013
+      },
+      rearForearm: {
+        key: "rearForearm",
+        pivotPx: [174, 324],
+        polygon: [
+          [154, 300],
+          [224, 300],
+          [274, 308],
+          [274, 362],
+          [216, 368],
+          [156, 356]
+        ],
+        zOffset: 0.015
+      },
+      leadThigh: {
+        key: "leadThigh",
+        pivotPx: [316, 412],
+        polygon: [
+          [270, 394],
+          [366, 394],
+          [382, 524],
+          [314, 524]
+        ],
+        zOffset: 0
+      },
+      leadShin: {
+        key: "leadShin",
+        pivotPx: [350, 514],
+        polygon: [
+          [314, 498],
+          [384, 498],
+          [448, 676],
+          [330, 676]
+        ],
+        zOffset: 2e-3
+      },
+      rearThigh: {
+        key: "rearThigh",
+        pivotPx: [236, 412],
+        polygon: [
+          [184, 386],
+          [236, 374],
+          [280, 386],
+          [246, 524],
+          [158, 524]
+        ],
+        zOffset: -4e-3
+      },
+      rearShin: {
+        key: "rearShin",
+        pivotPx: [200, 514],
+        polygon: [
+          [150, 498],
+          [238, 498],
+          [204, 700],
+          [114, 700]
+        ],
+        zOffset: -2e-3
+      }
+    }
+  },
+  tacir: {
+    fighterId: "tacir",
+    frontTurnPath: "/assets/characters/tacir/preview.webp",
+    weaponGrip: {
+      gripPx: [466, 282],
+      frontTurnGripPx: [360, 268],
+      pipe: { offset: [0, 0.24, -2e-3], rotZ: -0.5 },
+      knife: { offset: [0.16, 0.01, -2e-3], rotZ: 0.12 }
+    },
+    motion: {
+      // Disciplined street brawler: grounded stance, sharp boxing snap, sturdy upright guard
+      idleFreq: 2.85,
+      idleTorsoAmp: 0.013,
+      idleArmAmp: 0.04,
+      walkStrideAmp: 0.39,
+      walkKneeLift: 0.58,
+      walkTorsoLean: -0.075,
+      walkArmSwing: 0.18,
+      walkPelvisBounce: 0.04,
+      backpedalCrouch: -0.046,
+      backpedalGuardLift: 0.24,
+      backpedalStrideAmp: 0.27,
+      punchExtensionMult: 1.06,
+      kickExtensionMult: 1.02,
+      heavyLeanMult: 1.08,
+      jumpKneeTuck: 0.96
+    },
+    parts: {
+      torso: {
+        key: "torso",
+        pivotPx: [262, 405],
+        polygon: [
+          [195, 72],
+          [358, 72],
+          [358, 252],
+          [342, 275],
+          [332, 345],
+          [328, 415],
+          [265, 424],
+          [194, 415],
+          [190, 360],
+          [192, 292],
+          [195, 250]
+        ],
+        zOffset: 7e-3,
+        occlusionZones: [
+          {
+            // Clean bare forearm & fist overlapping tailored black shirt on left torso
+            xMin: 185,
+            xMax: 274,
+            yMin: 294,
+            yMax: 364,
+            sampleXStart: 280,
+            sampleXSpan: 26,
+            sampleYStart: 270,
+            sampleYSpan: 30,
+            cleanSkin: true
+          }
+        ]
+      },
+      leadUpperArm: {
+        key: "leadUpperArm",
+        pivotPx: [334, 278],
+        polygon: [
+          [318, 254],
+          [372, 260],
+          [424, 304],
+          [420, 364],
+          [374, 366],
+          [326, 336],
+          [316, 298]
+        ],
+        zOffset: 9e-3
+      },
+      leadForearm: {
+        key: "leadForearm",
+        pivotPx: [396, 338],
+        polygon: [
+          [376, 300],
+          [442, 248],
+          [502, 250],
+          [502, 314],
+          [444, 364],
+          [386, 366],
+          [372, 334]
+        ],
+        zOffset: 0.011
+      },
+      rearUpperArm: {
+        key: "rearUpperArm",
+        pivotPx: [204, 278],
+        polygon: [
+          [156, 248],
+          [224, 252],
+          [214, 326],
+          [176, 382],
+          [116, 376],
+          [112, 312]
+        ],
+        zOffset: 0.013
+      },
+      rearForearm: {
+        key: "rearForearm",
+        pivotPx: [152, 344],
+        polygon: [
+          [130, 304],
+          [212, 294],
+          [274, 296],
+          [274, 362],
+          [204, 368],
+          [130, 366]
+        ],
+        zOffset: 0.015
+      },
+      leadThigh: {
+        key: "leadThigh",
+        pivotPx: [302, 414],
+        polygon: [
+          [258, 396],
+          [346, 396],
+          [384, 526],
+          [294, 526]
+        ],
+        zOffset: 0
+      },
+      leadShin: {
+        key: "leadShin",
+        pivotPx: [348, 516],
+        polygon: [
+          [306, 498],
+          [386, 498],
+          [464, 678],
+          [326, 678]
+        ],
+        zOffset: 2e-3
+      },
+      rearThigh: {
+        key: "rearThigh",
+        pivotPx: [224, 414],
+        polygon: [
+          [184, 390],
+          [226, 378],
+          [268, 392],
+          [246, 526],
+          [154, 526]
+        ],
+        zOffset: -4e-3
+      },
+      rearShin: {
+        key: "rearShin",
+        pivotPx: [194, 516],
+        polygon: [
+          [142, 498],
+          [238, 498],
+          [190, 700],
+          [96, 700]
+        ],
+        zOffset: -2e-3
+      }
+    }
+  },
+  farhad: {
+    fighterId: "farhad",
+    frontTurnPath: "/assets/characters/farhad/preview.webp",
+    weaponGrip: {
+      gripPx: [424, 218],
+      frontTurnGripPx: [348, 326],
+      pipe: { offset: [0, 0.24, -2e-3], rotZ: -0.46 },
+      knife: { offset: [0.16, 0.01, -2e-3], rotZ: 0.16 }
+    },
+    motion: {
+      // Heavy Boxer ("Shadow Brawler"): compact peek-a-boo high guard, explosive heavy torque on crosses & kicks
+      idleFreq: 2.75,
+      idleTorsoAmp: 0.015,
+      idleArmAmp: 0.05,
+      walkStrideAmp: 0.38,
+      walkKneeLift: 0.56,
+      walkTorsoLean: -0.095,
+      walkArmSwing: 0.16,
+      walkPelvisBounce: 0.042,
+      backpedalCrouch: -0.05,
+      backpedalGuardLift: 0.25,
+      backpedalStrideAmp: 0.26,
+      punchExtensionMult: 1.1,
+      kickExtensionMult: 1.04,
+      heavyLeanMult: 1.14,
+      jumpKneeTuck: 0.95
+    },
+    parts: {
+      torso: {
+        key: "torso",
+        pivotPx: [276, 398],
+        polygon: [
+          [228, 72],
+          [362, 72],
+          [362, 240],
+          [346, 268],
+          [344, 344],
+          [354, 412],
+          [280, 422],
+          [204, 412],
+          [204, 340],
+          [198, 255]
+        ],
+        zOffset: 7e-3,
+        occlusionZones: [
+          {
+            // Clean high peek-a-boo rear fist overlapping upper black sweater chest (y=232..276)
+            xMin: 274,
+            xMax: 344,
+            yMin: 232,
+            yMax: 276,
+            sampleXStart: 265,
+            sampleXSpan: 45,
+            sampleYStart: 315,
+            sampleYSpan: 40,
+            cleanSkin: true
+          }
+        ]
+      },
+      leadUpperArm: {
+        key: "leadUpperArm",
+        pivotPx: [340, 266],
+        polygon: [
+          [326, 242],
+          [382, 246],
+          [446, 280],
+          [446, 326],
+          [386, 324],
+          [334, 300]
+        ],
+        zOffset: 9e-3
+      },
+      leadForearm: {
+        key: "leadForearm",
+        pivotPx: [418, 296],
+        polygon: [
+          [384, 192],
+          [454, 192],
+          [462, 316],
+          [396, 322],
+          [384, 268]
+        ],
+        zOffset: 0.011
+      },
+      rearUpperArm: {
+        key: "rearUpperArm",
+        pivotPx: [216, 264],
+        polygon: [
+          [178, 232],
+          [244, 236],
+          [252, 318],
+          [194, 322],
+          [178, 278]
+        ],
+        zOffset: 0.013
+      },
+      rearForearm: {
+        key: "rearForearm",
+        pivotPx: [224, 300],
+        polygon: [
+          [196, 272],
+          [286, 224],
+          [344, 226],
+          [346, 282],
+          [264, 322],
+          [198, 318]
+        ],
+        zOffset: 0.015
+      },
+      leadThigh: {
+        key: "leadThigh",
+        pivotPx: [322, 412],
+        polygon: [
+          [276, 392],
+          [372, 392],
+          [402, 526],
+          [312, 526]
+        ],
+        zOffset: 0
+      },
+      leadShin: {
+        key: "leadShin",
+        pivotPx: [364, 514],
+        polygon: [
+          [326, 498],
+          [406, 498],
+          [470, 686],
+          [342, 686]
+        ],
+        zOffset: 2e-3
+      },
+      rearThigh: {
+        key: "rearThigh",
+        pivotPx: [238, 412],
+        polygon: [
+          [192, 388],
+          [238, 376],
+          [284, 390],
+          [268, 526],
+          [170, 526]
+        ],
+        zOffset: -4e-3
+      },
+      rearShin: {
+        key: "rearShin",
+        pivotPx: [216, 514],
+        polygon: [
+          [160, 498],
+          [258, 498],
+          [214, 700],
+          [128, 700]
+        ],
+        zOffset: -2e-3
+      }
+    }
+  },
+  rufat: {
+    fighterId: "rufat",
+    frontTurnPath: "/assets/characters/rufat/preview.webp",
+    weaponGrip: {
+      gripPx: [468, 266],
+      frontTurnGripPx: [364, 344],
+      pipe: { offset: [-0.01, 0.21, -2e-3], rotZ: -0.52 },
+      knife: { offset: [0.16, 0.01, -2e-3], rotZ: 0.14 }
+    },
+    motion: {
+      // Urban Martial Artist ("Wild Companion"): agile, springy footwork, high knee lift, snappy kicks
+      idleFreq: 3.35,
+      idleTorsoAmp: 0.016,
+      idleArmAmp: 0.052,
+      walkStrideAmp: 0.42,
+      walkKneeLift: 0.65,
+      walkTorsoLean: -0.088,
+      walkArmSwing: 0.22,
+      walkPelvisBounce: 0.048,
+      backpedalCrouch: -0.038,
+      backpedalGuardLift: 0.22,
+      backpedalStrideAmp: 0.3,
+      punchExtensionMult: 1.04,
+      kickExtensionMult: 1.08,
+      heavyLeanMult: 1.05,
+      jumpKneeTuck: 1.08
+    },
+    parts: {
+      torso: {
+        key: "torso",
+        pivotPx: [274, 402],
+        // Includes head, orange shoulder monkey companion, off-white sweater torso, and black backpack on left back
+        polygon: [
+          [140, 72],
+          [360, 72],
+          [360, 244],
+          [348, 268],
+          [346, 344],
+          [356, 412],
+          [278, 422],
+          [200, 412],
+          [194, 392],
+          [138, 384],
+          [138, 224]
+        ],
+        zOffset: 7e-3,
+        occlusionZones: [
+          {
+            // Clean rear fist skin overlapping off-white sweater chest (x=258..318, y=262..314)
+            xMin: 258,
+            xMax: 318,
+            yMin: 262,
+            yMax: 314,
+            sampleXStart: 256,
+            sampleXSpan: 48,
+            sampleYStart: 332,
+            sampleYSpan: 36,
+            cleanSkin: true
+          }
+        ]
+      },
+      leadUpperArm: {
+        key: "leadUpperArm",
+        pivotPx: [346, 268],
+        polygon: [
+          [332, 242],
+          [386, 250],
+          [432, 294],
+          [430, 344],
+          [378, 344],
+          [336, 306]
+        ],
+        zOffset: 9e-3
+      },
+      leadForearm: {
+        key: "leadForearm",
+        pivotPx: [404, 318],
+        polygon: [
+          [382, 286],
+          [444, 224],
+          [506, 226],
+          [506, 288],
+          [446, 342],
+          [386, 342]
+        ],
+        zOffset: 0.011
+      },
+      rearUpperArm: {
+        key: "rearUpperArm",
+        pivotPx: [212, 268],
+        polygon: [
+          [166, 234],
+          [236, 238],
+          [232, 326],
+          [172, 336],
+          [156, 290]
+        ],
+        zOffset: 0.013
+      },
+      rearForearm: {
+        key: "rearForearm",
+        pivotPx: [192, 312],
+        polygon: [
+          [166, 282],
+          [260, 260],
+          [318, 262],
+          [318, 316],
+          [238, 336],
+          [168, 332]
+        ],
+        zOffset: 0.015
+      },
+      leadThigh: {
+        key: "leadThigh",
+        pivotPx: [324, 412],
+        polygon: [
+          [276, 392],
+          [378, 392],
+          [414, 526],
+          [318, 526]
+        ],
+        zOffset: 0
+      },
+      leadShin: {
+        key: "leadShin",
+        pivotPx: [374, 514],
+        polygon: [
+          [332, 498],
+          [418, 498],
+          [486, 686],
+          [352, 686]
+        ],
+        zOffset: 2e-3
+      },
+      rearThigh: {
+        key: "rearThigh",
+        pivotPx: [234, 412],
+        polygon: [
+          [188, 388],
+          [234, 376],
+          [282, 390],
+          [258, 526],
+          [154, 526]
+        ],
+        zOffset: -4e-3
+      },
+      rearShin: {
+        key: "rearShin",
+        pivotPx: [204, 514],
+        polygon: [
+          [144, 498],
+          [248, 498],
+          [188, 700],
+          [94, 700]
+        ],
+        zOffset: -2e-3
+      }
+    }
+  },
+  sevil: {
+    fighterId: "sevil",
+    frontTurnPath: "/assets/characters/sevil/preview.webp",
+    weaponGrip: {
+      gripPx: [480, 236],
+      frontTurnGripPx: [392, 206],
+      pipe: { offset: [-0.01, 0.21, -2e-3], rotZ: -0.5 },
+      knife: { offset: [0.16, 0.01, -2e-3], rotZ: 0.14 }
+    },
+    motion: {
+      // Floral Boho Striker ("Boho Blossom"): fluid, expressive martial-arts cadence, high sweeping kicks
+      idleFreq: 3.2,
+      idleTorsoAmp: 0.015,
+      idleArmAmp: 0.048,
+      walkStrideAmp: 0.41,
+      walkKneeLift: 0.62,
+      walkTorsoLean: -0.08,
+      walkArmSwing: 0.21,
+      walkPelvisBounce: 0.045,
+      backpedalCrouch: -0.04,
+      backpedalGuardLift: 0.21,
+      backpedalStrideAmp: 0.29,
+      punchExtensionMult: 1.03,
+      kickExtensionMult: 1.07,
+      heavyLeanMult: 1.04,
+      jumpKneeTuck: 1.04
+    },
+    parts: {
+      torso: {
+        key: "torso",
+        pivotPx: [288, 398],
+        polygon: [
+          [198, 72],
+          [366, 72],
+          [366, 232],
+          [352, 266],
+          [348, 342],
+          [392, 414],
+          [294, 444],
+          [194, 414],
+          [224, 342],
+          [224, 272],
+          [204, 232]
+        ],
+        zOffset: 7e-3,
+        occlusionZones: [
+          {
+            // Clean gloved rear fist edge overlapping left tunic waist (x=216..244, y=292..342)
+            xMin: 216,
+            xMax: 244,
+            yMin: 292,
+            yMax: 342,
+            sampleXStart: 256,
+            sampleXSpan: 28,
+            sampleYStart: 284,
+            sampleYSpan: 36,
+            cleanSkin: true,
+            cleanDarkCuff: true
+          }
+        ]
+      },
+      leadUpperArm: {
+        key: "leadUpperArm",
+        pivotPx: [348, 258],
+        polygon: [
+          [332, 228],
+          [396, 238],
+          [442, 276],
+          [436, 318],
+          [382, 316],
+          [336, 286]
+        ],
+        zOffset: 9e-3
+      },
+      leadForearm: {
+        key: "leadForearm",
+        pivotPx: [414, 290],
+        polygon: [
+          [392, 258],
+          [464, 194],
+          [516, 198],
+          [516, 254],
+          [454, 314],
+          [394, 314]
+        ],
+        zOffset: 0.011
+      },
+      rearUpperArm: {
+        key: "rearUpperArm",
+        pivotPx: [222, 258],
+        polygon: [
+          [172, 232],
+          [238, 234],
+          [224, 312],
+          [166, 342],
+          [138, 312]
+        ],
+        zOffset: 0.013
+      },
+      rearForearm: {
+        key: "rearForearm",
+        pivotPx: [176, 316],
+        polygon: [
+          [140, 284],
+          [208, 282],
+          [244, 292],
+          [244, 342],
+          [194, 346],
+          [142, 338]
+        ],
+        zOffset: 0.015
+      },
+      leadThigh: {
+        key: "leadThigh",
+        pivotPx: [336, 416],
+        polygon: [
+          [292, 396],
+          [394, 396],
+          [414, 526],
+          [334, 526]
+        ],
+        zOffset: 0
+      },
+      leadShin: {
+        key: "leadShin",
+        pivotPx: [378, 514],
+        polygon: [
+          [336, 498],
+          [418, 498],
+          [476, 686],
+          [332, 686]
+        ],
+        zOffset: 2e-3
+      },
+      rearThigh: {
+        key: "rearThigh",
+        pivotPx: [236, 416],
+        polygon: [
+          [192, 392],
+          [238, 380],
+          [284, 394],
+          [244, 526],
+          [150, 526]
+        ],
+        zOffset: -4e-3
+      },
+      rearShin: {
+        key: "rearShin",
+        pivotPx: [196, 514],
+        polygon: [
+          [144, 498],
+          [238, 498],
+          [196, 700],
+          [84, 700]
+        ],
+        zOffset: -2e-3
+      }
+    }
+  }
+};
+class Aynur2DRig {
+  static cachedParts = /* @__PURE__ */ new Map();
+  static pendingBuilds = /* @__PURE__ */ new Map();
+  static cachedFrontTurnTex = /* @__PURE__ */ new Map();
+  static pendingFrontTurn = /* @__PURE__ */ new Map();
+  static getRigConfig(fighterId = "aynur") {
+    const id = fighterId.toLowerCase();
+    if (id.includes("tacir") || id.includes("alex") || id.includes("01")) return FIGHTER_RIG_CONFIGS.tacir;
+    if (id.includes("farhad") || id.includes("max") || id.includes("02")) return FIGHTER_RIG_CONFIGS.farhad;
+    if (id.includes("rufat") || id.includes("ryan") || id.includes("03")) return FIGHTER_RIG_CONFIGS.rufat;
+    if (id.includes("sevil") || id.includes("maya") || id.includes("05")) return FIGHTER_RIG_CONFIGS.sevil;
+    return FIGHTER_RIG_CONFIGS.aynur;
+  }
+  /**
+   * Converts image pixel coordinates (origin top-left, 600x778) to avatar_group local 3D coordinates.
+   */
+  static pxToWorld(px, py) {
+    const x = (px / IMG_W - 0.5) * PLANE_W;
+    const y = (1 - py / IMG_H) * PLANE_H - 0.25;
+    return [x, y];
+  }
+  /**
+   * Attaches the fighter's data-driven 2D articulated limb rig and authored front-turn bridge mesh inside aynur_avatar_group.
+   */
+  static attach(avatarGroup, texturePath, fighterId = "aynur") {
+    const rigCfg = this.getRigConfig(fighterId);
+    const specs = rigCfg.parts;
+    const rigGroup = new THREE.Group();
+    rigGroup.name = "aynur_rig_group";
+    rigGroup.visible = false;
+    rigGroup.userData.rigReady = false;
+    rigGroup.userData.fighterId = rigCfg.fighterId;
+    rigGroup.userData.motionProfile = rigCfg.motion;
+    const torsoPivot = this.pxToWorld(...specs.torso.pivotPx);
+    const leadShoulder = this.pxToWorld(...specs.leadUpperArm.pivotPx);
+    const leadElbow = this.pxToWorld(...specs.leadForearm.pivotPx);
+    const rearShoulder = this.pxToWorld(...specs.rearUpperArm.pivotPx);
+    const rearElbow = this.pxToWorld(...specs.rearForearm.pivotPx);
+    const leadHip = this.pxToWorld(...specs.leadThigh.pivotPx);
+    const leadKnee = this.pxToWorld(...specs.leadShin.pivotPx);
+    const rearHip = this.pxToWorld(...specs.rearThigh.pivotPx);
+    const rearKnee = this.pxToWorld(...specs.rearShin.pivotPx);
+    const torsoGroup = new THREE.Group();
+    torsoGroup.name = "aynur_torso_group";
+    torsoGroup.position.set(torsoPivot[0], torsoPivot[1], 0);
+    rigGroup.add(torsoGroup);
+    const leadUpperArm = new THREE.Group();
+    leadUpperArm.name = "aynur_lead_upper_arm";
+    leadUpperArm.position.set(leadShoulder[0] - torsoPivot[0], leadShoulder[1] - torsoPivot[1], 0);
+    torsoGroup.add(leadUpperArm);
+    const leadForearm = new THREE.Group();
+    leadForearm.name = "aynur_lead_forearm";
+    leadForearm.position.set(leadElbow[0] - leadShoulder[0], leadElbow[1] - leadShoulder[1], 0);
+    leadUpperArm.add(leadForearm);
+    const leadGripWorld = this.pxToWorld(...rigCfg.weaponGrip.gripPx);
+    const weaponGripAnchor = new THREE.Group();
+    weaponGripAnchor.name = "aynur_weapon_grip";
+    weaponGripAnchor.position.set(
+      leadGripWorld[0] - leadElbow[0],
+      leadGripWorld[1] - leadElbow[1],
+      specs.leadForearm.zOffset - 1e-3
+    );
+    weaponGripAnchor.userData.weaponGripConfig = rigCfg.weaponGrip;
+    leadForearm.add(weaponGripAnchor);
+    const rearUpperArm = new THREE.Group();
+    rearUpperArm.name = "aynur_rear_upper_arm";
+    rearUpperArm.position.set(rearShoulder[0] - torsoPivot[0], rearShoulder[1] - torsoPivot[1], 0);
+    torsoGroup.add(rearUpperArm);
+    const rearForearm = new THREE.Group();
+    rearForearm.name = "aynur_rear_forearm";
+    rearForearm.position.set(rearElbow[0] - rearShoulder[0], rearElbow[1] - rearShoulder[1], 0);
+    rearUpperArm.add(rearForearm);
+    const leadThigh = new THREE.Group();
+    leadThigh.name = "aynur_lead_thigh";
+    leadThigh.position.set(leadHip[0], leadHip[1], 0);
+    rigGroup.add(leadThigh);
+    const leadShin = new THREE.Group();
+    leadShin.name = "aynur_lead_shin";
+    leadShin.position.set(leadKnee[0] - leadHip[0], leadKnee[1] - leadHip[1], 0);
+    leadThigh.add(leadShin);
+    const rearThigh = new THREE.Group();
+    rearThigh.name = "aynur_rear_thigh";
+    rearThigh.position.set(rearHip[0], rearHip[1], 0);
+    rigGroup.add(rearThigh);
+    const rearShin = new THREE.Group();
+    rearShin.name = "aynur_rear_shin";
+    rearShin.position.set(rearKnee[0] - rearHip[0], rearKnee[1] - rearHip[1], 0);
+    rearThigh.add(rearShin);
+    const shadowGeo = new THREE.CircleGeometry(0.58, 20);
+    shadowGeo.scale(1, 0.34, 1);
+    const shadowMat = new THREE.MeshBasicMaterial({
+      color: 329485,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false
+    });
+    const groundShadow = new THREE.Mesh(shadowGeo, shadowMat);
+    groundShadow.name = "aynur_ground_shadow";
+    groundShadow.rotation.x = -Math.PI * 0.5;
+    groundShadow.position.set(0, 0.015, 0);
+    rigGroup.add(groundShadow);
+    rigGroup.userData.basePositions = {
+      torsoGroup: torsoGroup.position.clone(),
+      leadUpperArm: leadUpperArm.position.clone(),
+      rearUpperArm: rearUpperArm.position.clone(),
+      leadThigh: leadThigh.position.clone(),
+      rearThigh: rearThigh.position.clone()
+    };
+    avatarGroup.add(rigGroup);
+    const turnGeo = new THREE.PlaneGeometry(PLANE_W, PLANE_H);
+    turnGeo.translate(0, PLANE_H * 0.5 - 0.25, 0.015);
+    const turnMat = new THREE.MeshBasicMaterial({
+      color: 16777215,
+      transparent: true,
+      alphaTest: 0.02,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const turnFrontMesh = new THREE.Mesh(turnGeo, turnMat);
+    turnFrontMesh.name = "aynur_turn_front_mesh";
+    turnFrontMesh.visible = false;
+    turnFrontMesh.userData.frontReady = false;
+    avatarGroup.add(turnFrontMesh);
+    const fallbackGrip = new THREE.Group();
+    fallbackGrip.name = "aynur_fallback_weapon_grip";
+    fallbackGrip.position.set(leadGripWorld[0], leadGripWorld[1], 8e-3);
+    fallbackGrip.userData.weaponGripConfig = rigCfg.weaponGrip;
+    avatarGroup.add(fallbackGrip);
+    if (typeof document !== "undefined" && typeof document.createElementNS === "function") {
+      const partGroups = {
+        torso: torsoGroup,
+        leadUpperArm,
+        leadForearm,
+        rearUpperArm,
+        rearForearm,
+        leadThigh,
+        leadShin,
+        rearThigh,
+        rearShin
+      };
+      this.getOrBuildParts(texturePath, rigCfg).then((parts) => {
+        if (!parts) return;
+        for (const [key, group] of Object.entries(partGroups)) {
+          const part = parts[key];
+          if (!part) continue;
+          const geo = new THREE.PlaneGeometry(part.worldW, part.worldH);
+          geo.translate(part.offsetX, part.offsetY, specs[key].zOffset);
+          const mat = new THREE.MeshBasicMaterial({
+            map: part.texture,
+            color: 16777215,
+            transparent: true,
+            alphaTest: 0.02,
+            side: THREE.DoubleSide,
+            toneMapped: false
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.name = `aynur_part_${key}`;
+          group.add(mesh);
+        }
+        rigGroup.userData.rigReady = true;
+      });
+      this.getOrBuildFrontTurnTexture(rigCfg.frontTurnPath).then((frontTex) => {
+        if (!frontTex) return;
+        turnMat.map = frontTex;
+        turnMat.needsUpdate = true;
+        turnFrontMesh.userData.frontReady = true;
+      });
+    }
+    return rigGroup;
+  }
+  static getOrBuildFrontTurnTexture(frontPath) {
+    const cached = this.cachedFrontTurnTex.get(frontPath);
+    if (cached) return Promise.resolve(cached);
+    const pending = this.pendingFrontTurn.get(frontPath);
+    if (pending) return pending;
+    const promise = new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth || IMG_W;
+          const h = img.naturalHeight || IMG_H;
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const data = imgData.data;
+          const shadowStartY = Math.round(h * 0.82);
+          for (let y = shadowStartY; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const idx = (y * w + x) * 4;
+              if (data[idx + 3] > 0 && data[idx + 3] < 185) {
+                data[idx + 3] = 0;
+              }
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+          const tex = new THREE.CanvasTexture(c);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.minFilter = THREE.LinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.generateMipmaps = false;
+          tex.needsUpdate = true;
+          this.cachedFrontTurnTex.set(frontPath, tex);
+          resolve(tex);
+        } catch {
+          resolve(null);
+        } finally {
+          this.pendingFrontTurn.delete(frontPath);
+        }
+      };
+      img.onerror = () => {
+        this.pendingFrontTurn.delete(frontPath);
+        resolve(null);
+      };
+      img.src = frontPath;
+    });
+    this.pendingFrontTurn.set(frontPath, promise);
+    return promise;
+  }
+  static getOrBuildParts(texturePath, rigCfg) {
+    const cacheKey = `${rigCfg.fighterId}:${texturePath}`;
+    const cached = this.cachedParts.get(cacheKey);
+    if (cached) {
+      return Promise.resolve(cached);
+    }
+    const pending = this.pendingBuilds.get(cacheKey);
+    if (pending) {
+      return pending;
+    }
+    const promise = new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const parts = this.sliceImageIntoParts(img, rigCfg);
+          this.cachedParts.set(cacheKey, parts);
+          resolve(parts);
+        } catch (err) {
+          console.warn(`[Aynur2DRig] Failed to slice avatar artwork for ${rigCfg.fighterId}:`, err);
+          resolve(null);
+        } finally {
+          this.pendingBuilds.delete(cacheKey);
+        }
+      };
+      img.onerror = () => {
+        this.pendingBuilds.delete(cacheKey);
+        resolve(null);
+      };
+      img.src = texturePath;
+    });
+    this.pendingBuilds.set(cacheKey, promise);
+    return promise;
+  }
+  static sliceImageIntoParts(img, rigCfg) {
+    const srcW = img.naturalWidth || IMG_W;
+    const srcH = img.naturalHeight || IMG_H;
+    const srcCanvas = document.createElement("canvas");
+    srcCanvas.width = srcW;
+    srcCanvas.height = srcH;
+    const srcCtx = srcCanvas.getContext("2d");
+    srcCtx.drawImage(img, 0, 0, srcW, srcH);
+    const sx = srcW / IMG_W;
+    const sy = srcH / IMG_H;
+    const result = {};
+    for (const [key, spec] of Object.entries(rigCfg.parts)) {
+      let minX = srcW;
+      let minY = srcH;
+      let maxX = 0;
+      let maxY = 0;
+      for (const [px, py] of spec.polygon) {
+        minX = Math.min(minX, Math.floor(px * sx));
+        minY = Math.min(minY, Math.floor(py * sy));
+        maxX = Math.max(maxX, Math.ceil(px * sx));
+        maxY = Math.max(maxY, Math.ceil(py * sy));
+      }
+      const pad = 4;
+      minX = Math.max(0, minX - pad);
+      minY = Math.max(0, minY - pad);
+      maxX = Math.min(srcW, maxX + pad);
+      maxY = Math.min(srcH, maxY + pad);
+      const cropW = Math.max(2, maxX - minX);
+      const cropH = Math.max(2, maxY - minY);
+      const partCanvas = document.createElement("canvas");
+      partCanvas.width = cropW;
+      partCanvas.height = cropH;
+      const ctx = partCanvas.getContext("2d");
+      ctx.save();
+      ctx.beginPath();
+      spec.polygon.forEach(([px, py], idx) => {
+        const cx = px * sx - minX;
+        const cy = py * sy - minY;
+        if (idx === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      });
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(srcCanvas, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
+      ctx.restore();
+      if (spec.occlusionZones && spec.occlusionZones.length > 0) {
+        const srcData = srcCtx.getImageData(0, 0, srcW, srcH).data;
+        const imgData = ctx.getImageData(0, 0, cropW, cropH);
+        const data = imgData.data;
+        for (const zone of spec.occlusionZones) {
+          for (let y = 0; y < cropH; y++) {
+            const origY = (minY + y) / sy;
+            if (origY < zone.yMin || origY > zone.yMax) continue;
+            for (let x = 0; x < cropW; x++) {
+              const origX = (minX + x) / sx;
+              if (origX < zone.xMin || origX > zone.xMax) continue;
+              const idx = (y * cropW + x) * 4;
+              const a = data[idx + 3];
+              if (a <= 20) continue;
+              const r = data[idx];
+              const g = data[idx + 1];
+              const b = data[idx + 2];
+              const isFistSkin = zone.cleanSkin && r > 150 && g > 92 && r - b > 26 && r - g < 92;
+              const isDarkCuff = !!zone.cleanDarkCuff && r < 95 && g < 85 && b < 85;
+              const isLightSleeve = !!zone.cleanLightSleeve && r > 180 && g > 180 && b > 180;
+              if (isFistSkin || isDarkCuff || isLightSleeve) {
+                const sampleX = Math.min(
+                  srcW - 1,
+                  Math.max(
+                    0,
+                    Math.round(
+                      (zone.sampleXStart + (origX - zone.xMin + 240) % zone.sampleXSpan) * sx
+                    )
+                  )
+                );
+                const sampleY = Math.min(
+                  srcH - 1,
+                  Math.max(
+                    0,
+                    Math.round(
+                      (zone.sampleYStart + (origY - zone.yMin + 320) % zone.sampleYSpan) * sy
+                    )
+                  )
+                );
+                const sIdx = (sampleY * srcW + sampleX) * 4;
+                if (srcData[sIdx + 3] > 200) {
+                  data[idx] = srcData[sIdx];
+                  data[idx + 1] = srcData[sIdx + 1];
+                  data[idx + 2] = srcData[sIdx + 2];
+                }
+              }
+            }
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+      const tex = new THREE.CanvasTexture(partCanvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      tex.needsUpdate = true;
+      const centerPxX = (minX + cropW * 0.5) / sx;
+      const centerPxY = (minY + cropH * 0.5) / sy;
+      const [centerWX, centerWY] = this.pxToWorld(centerPxX, centerPxY);
+      const [pivotWX, pivotWY] = this.pxToWorld(spec.pivotPx[0], spec.pivotPx[1]);
+      result[key] = {
+        texture: tex,
+        worldW: cropW / sx / IMG_W * PLANE_W,
+        worldH: cropH / sy / IMG_H * PLANE_H,
+        offsetX: centerWX - pivotWX,
+        offsetY: centerWY - pivotWY
+      };
+    }
+    return result;
+  }
+}
+
 class ProceduralHumanoid {
   static avatarTextureCache = /* @__PURE__ */ new Map();
-  static create(config) {
+  static create(config, useGameplayAvatar = false) {
     const root = new THREE.Group();
     root.name = `fighter_${config.id}`;
     const app = config.appearance;
@@ -589,7 +1772,14 @@ class ProceduralHumanoid {
           child.visible = false;
         }
       });
-      ProceduralHumanoid.attachAynurAvatarPlane(root, config.previewImagePath || config.portraitPath);
+      const useSideGameplayArt = useGameplayAvatar && !!config.gameplayAvatarPath;
+      const texturePath = useSideGameplayArt ? config.gameplayAvatarPath : config.previewImagePath || config.portraitPath;
+      ProceduralHumanoid.attachAynurAvatarPlane(
+        root,
+        texturePath,
+        useSideGameplayArt,
+        config.id
+      );
     }
     const punchHitboxGeo = new THREE.SphereGeometry(0.35, 8, 8);
     const punchHitboxMat = new THREE.MeshBasicMaterial({ visible: false, wireframe: true, color: 16711680 });
@@ -763,7 +1953,7 @@ class ProceduralHumanoid {
    * preserving the identical face, hair, clothing, colors, proportions, and pixel-art style
    * in both Character Select (Area 2) and actual gameplay.
    */
-  static attachAynurAvatarPlane(root, texturePath) {
+  static attachAynurAvatarPlane(root, texturePath, attachArticulatedRig = false, fighterId = "aynur") {
     const avatarGroup = new THREE.Group();
     avatarGroup.name = "aynur_avatar_group";
     avatarGroup.position.set(0, 0, 0);
@@ -805,10 +1995,33 @@ class ProceduralHumanoid {
     const avatarMesh = new THREE.Mesh(planeGeo, planeMat);
     avatarMesh.name = "aynur_avatar_plane";
     avatarGroup.add(avatarMesh);
+    if (attachArticulatedRig) {
+      Aynur2DRig.attach(avatarGroup, texturePath, fighterId);
+    }
     root.add(avatarGroup);
   }
 }
 
+const ZERO_RIG_POSE = {
+  rigY: 0,
+  torsoX: 0,
+  torsoY: 0,
+  torsoRot: 0,
+  leadArmX: 0,
+  leadArmRot: 0,
+  leadForearmRot: 0,
+  rearArmX: 0,
+  rearArmRot: 0,
+  rearForearmRot: 0,
+  leadThighX: 0,
+  leadThighY: 0,
+  leadThighRot: 0,
+  leadShinRot: 0,
+  rearThighX: 0,
+  rearThighY: 0,
+  rearThighRot: 0,
+  rearShinRot: 0
+};
 class AnimationController {
   bones;
   currentState = "idle";
@@ -817,9 +2030,79 @@ class AnimationController {
   transitionAlpha = 1;
   transitionDuration = 0.1;
   defaultHipsY = 0.95;
+  visualFacingTarget = 1;
+  visualFacingPrev = 1;
+  visualFacingCurrent = 1;
+  visualTurnTimer = 0;
+  visualTurnDuration = 0.15;
+  // Independent alternating strike-side state (0 = lead, 1 = rear)
+  activePunchSide = 0;
+  activeKickSide = 0;
+  // Continuous locomotion & pose smoothing state for Aynur's 2D articulated rig
+  locoCtx = {
+    vx: 0,
+    vz: 0,
+    vy: 0,
+    posY: 0,
+    isGrounded: true,
+    facing: 1,
+    mode: "versus"
+  };
+  walkPhase = 0;
+  wasGrounded = true;
+  landingTimer = 0;
+  landingDuration = 0.16;
+  rigPose = { ...ZERO_RIG_POSE };
   constructor(bones) {
     this.bones = bones;
     this.defaultHipsY = bones.hips.position.y;
+  }
+  setLocomotionContext(ctx) {
+    if (!this.wasGrounded && ctx.isGrounded) {
+      this.landingTimer = this.landingDuration;
+    }
+    this.wasGrounded = ctx.isGrounded;
+    this.locoCtx = ctx;
+  }
+  resetLocomotionState() {
+    this.walkPhase = 0;
+    this.wasGrounded = true;
+    this.landingTimer = 0;
+    this.rigPose = { ...ZERO_RIG_POSE };
+  }
+  snapVisualFacing(dir) {
+    this.visualFacingTarget = dir;
+    this.visualFacingPrev = dir;
+    this.visualFacingCurrent = dir;
+    this.visualTurnTimer = 0;
+  }
+  triggerVisualTurn(dir) {
+    if (this.visualFacingTarget === dir) return;
+    this.visualFacingPrev = this.visualFacingTarget;
+    this.visualFacingTarget = dir;
+    this.visualTurnTimer = this.visualTurnDuration;
+  }
+  getVisualFacingScale() {
+    return this.visualFacingCurrent;
+  }
+  getTurnPhase() {
+    if (this.visualTurnTimer <= 0) return "none";
+    const p = 1 - this.visualTurnTimer / this.visualTurnDuration;
+    if (p < 0.3) return "pivot_out";
+    if (p < 0.68) return "front_bridge";
+    return "settle_in";
+  }
+  setActivePunchSide(side) {
+    this.activePunchSide = side;
+  }
+  getActivePunchSide() {
+    return this.activePunchSide;
+  }
+  setActiveKickSide(side) {
+    this.activeKickSide = side;
+  }
+  getActiveKickSide() {
+    return this.activeKickSide;
   }
   play(state, forceReset = false) {
     if (this.currentState === state && !forceReset) return;
@@ -827,6 +2110,10 @@ class AnimationController {
     this.currentState = state;
     this.stateTime = 0;
     this.transitionAlpha = 0;
+    if (state.startsWith("punch") || state.startsWith("kick") || state.startsWith("special")) {
+      this.visualTurnTimer = 0;
+      this.visualFacingCurrent = this.visualFacingTarget;
+    }
   }
   getState() {
     return this.currentState;
@@ -839,15 +2126,363 @@ class AnimationController {
     if (this.transitionAlpha < 1) {
       this.transitionAlpha = Math.min(1, this.transitionAlpha + dt / this.transitionDuration);
     }
+    if (this.visualTurnTimer > 0) {
+      this.visualTurnTimer = Math.max(0, this.visualTurnTimer - dt);
+      const phase = this.getTurnPhase();
+      if (phase === "pivot_out") {
+        this.visualFacingCurrent = this.visualFacingPrev * 0.92;
+      } else if (phase === "front_bridge") {
+        this.visualFacingCurrent = this.visualFacingTarget * 0.96;
+      } else {
+        this.visualFacingCurrent = this.visualFacingTarget * 1;
+      }
+    } else {
+      this.visualFacingCurrent = this.visualFacingTarget;
+    }
+    if (this.landingTimer > 0) {
+      this.landingTimer = Math.max(0, this.landingTimer - dt);
+    }
+    if (this.currentState === "walk_forward" || this.currentState === "walk_backward") {
+      const dirSign = this.currentState === "walk_forward" ? 1 : -1;
+      const planarSpeed = Math.hypot(this.locoCtx.vx, this.locoCtx.vz);
+      const effectiveSpeed = planarSpeed > 0.25 ? planarSpeed : 6.4;
+      this.walkPhase += dt * effectiveSpeed * 1.48 * dirSign;
+    }
     const currentPose = this.samplePose(this.currentState, this.stateTime);
     const prevPose = this.samplePose(this.previousState, this.stateTime);
     this.applyBlendedPose(prevPose, currentPose, this.transitionAlpha);
-    this.updateAvatarSprite(this.stateTime);
+    this.updateAvatarSprite(this.stateTime, dt);
   }
-  updateAvatarSprite(t) {
+  isAynurPilotedState(state) {
+    return state === "idle" || state === "walk_forward" || state === "walk_backward" || state === "jump" || state === "punch" || state === "punch_light" || state === "punch_heavy" || state === "kick" || state === "kick_light" || state === "kick_heavy" || state === "hurt" || state === "hurt_high" || state === "hurt_low" || state === "hurt_heavy";
+  }
+  sampleAttackExtension(t, activeStart, activeEnd, duration) {
+    if (t <= 0 || t >= duration) return 0;
+    if (t < activeStart) {
+      const p = t / activeStart;
+      return 1 - Math.pow(1 - p, 2);
+    }
+    if (t <= activeEnd) {
+      const winP = (t - activeStart) / Math.max(1e-3, activeEnd - activeStart);
+      return 1 + Math.sin(winP * Math.PI) * 0.04;
+    }
+    const recP = (t - activeEnd) / Math.max(1e-3, duration - activeEnd);
+    return Math.max(0, 1 - recP * recP);
+  }
+  updateAynurArticulatedRig(rigGroup, t, dt) {
+    const torsoGroup = rigGroup.getObjectByName("aynur_torso_group");
+    const leadUpperArm = rigGroup.getObjectByName("aynur_lead_upper_arm");
+    const leadForearm = rigGroup.getObjectByName("aynur_lead_forearm");
+    const rearUpperArm = rigGroup.getObjectByName("aynur_rear_upper_arm");
+    const rearForearm = rigGroup.getObjectByName("aynur_rear_forearm");
+    const leadThigh = rigGroup.getObjectByName("aynur_lead_thigh");
+    const leadShin = rigGroup.getObjectByName("aynur_lead_shin");
+    const rearThigh = rigGroup.getObjectByName("aynur_rear_thigh");
+    const rearShin = rigGroup.getObjectByName("aynur_rear_shin");
+    if (!torsoGroup || !leadUpperArm || !leadForearm || !rearUpperArm || !rearForearm || !leadThigh || !leadShin || !rearThigh || !rearShin) {
+      return;
+    }
+    const target = { ...ZERO_RIG_POSE };
+    let blendRate = 16;
+    let elevateRearLeg = false;
+    const landComp = this.landingTimer > 0 ? Math.sin(this.landingTimer / this.landingDuration * Math.PI) : 0;
+    const profile = rigGroup.userData.motionProfile || FIGHTER_RIG_CONFIGS.aynur.motion;
+    switch (this.currentState) {
+      case "idle": {
+        const breathe = Math.sin(t * profile.idleFreq);
+        target.torsoY = breathe * profile.idleTorsoAmp;
+        target.torsoRot = breathe * (profile.idleTorsoAmp * 1.14);
+        target.leadArmRot = Math.sin(t * profile.idleFreq - 0.5) * profile.idleArmAmp;
+        target.leadForearmRot = -Math.sin(t * profile.idleFreq - 0.5) * (profile.idleArmAmp * 0.78);
+        target.rearArmRot = -Math.sin(t * profile.idleFreq - 0.3) * (profile.idleArmAmp * 0.78);
+        target.rearForearmRot = Math.sin(t * profile.idleFreq - 0.3) * (profile.idleArmAmp * 0.67);
+        if (landComp > 0) {
+          target.rigY -= 0.1 * landComp;
+          target.torsoRot -= 0.07 * landComp;
+          target.leadThighRot += 0.18 * landComp;
+          target.leadShinRot -= 0.34 * landComp;
+          target.rearThighRot += 0.14 * landComp;
+          target.rearShinRot -= 0.3 * landComp;
+          target.leadArmRot -= 0.08 * landComp;
+        }
+        blendRate = 15;
+        break;
+      }
+      case "walk_forward": {
+        const s = Math.sin(this.walkPhase);
+        const c = Math.cos(this.walkPhase);
+        const planarSpeed = Math.hypot(this.locoCtx.vx, this.locoCtx.vz);
+        const depthRatio = this.locoCtx.mode === "career" && planarSpeed > 0.1 ? Math.abs(this.locoCtx.vz) / planarSpeed : 0;
+        const zSign = this.locoCtx.vz < -0.1 ? -1 : this.locoCtx.vz > 0.1 ? 1 : 0;
+        const strideAmp = profile.walkStrideAmp - depthRatio * 0.1;
+        const kneeLiftBonus = depthRatio * 0.16;
+        target.rigY = -0.022 + Math.abs(c) * (profile.walkPelvisBounce + depthRatio * 0.01) - 0.06 * landComp;
+        target.torsoX = 0.032 + Math.abs(s) * 0.018;
+        target.torsoRot = profile.walkTorsoLean + s * 0.034 + zSign * 0.042 * depthRatio;
+        target.leadThighRot = s * strideAmp - 0.05;
+        target.leadShinRot = -Math.max(0, -c) * (profile.walkKneeLift + kneeLiftBonus) - Math.max(0, -s) * 0.16 - 0.06;
+        target.rearThighRot = -s * strideAmp + 0.05;
+        target.rearShinRot = -Math.max(0, c) * (profile.walkKneeLift + kneeLiftBonus) - Math.max(0, s) * 0.16 - 0.06;
+        target.leadArmRot = -s * profile.walkArmSwing + 0.06;
+        target.leadForearmRot = s * (profile.walkArmSwing * 0.7) - 0.05;
+        target.rearArmRot = s * (profile.walkArmSwing * 0.8);
+        target.rearForearmRot = -s * (profile.walkArmSwing * 0.5);
+        blendRate = 18;
+        break;
+      }
+      case "walk_backward": {
+        const s = Math.sin(this.walkPhase);
+        const c = Math.cos(this.walkPhase);
+        target.rigY = profile.backpedalCrouch + Math.abs(c) * 0.028 - 0.05 * landComp;
+        target.torsoX = -0.042;
+        target.torsoRot = 0.068 + s * 0.024;
+        target.leadThighRot = s * profile.backpedalStrideAmp + 0.06;
+        target.leadShinRot = -Math.max(0, c) * 0.46 - 0.12;
+        target.rearThighRot = -s * profile.backpedalStrideAmp - 0.04;
+        target.rearShinRot = -Math.max(0, -c) * 0.5 - 0.1;
+        target.leadArmRot = profile.backpedalGuardLift + Math.abs(s) * 0.055;
+        target.leadForearmRot = 0.22 - Math.abs(s) * 0.045;
+        target.rearArmRot = 0.14;
+        target.rearForearmRot = -0.1;
+        blendRate = 18;
+        break;
+      }
+      case "jump": {
+        const vy = this.locoCtx.vy;
+        const kt = profile.jumpKneeTuck;
+        if (vy > 3) {
+          target.torsoRot = -0.08;
+          target.leadThighRot = 0.6 * kt;
+          target.leadShinRot = -0.78 * kt;
+          target.rearThighRot = -0.22;
+          target.rearShinRot = -0.45 * kt;
+          target.leadArmRot = 0.24;
+          target.leadForearmRot = 0.12;
+          target.rearArmRot = -0.18;
+        } else if (vy >= -3) {
+          target.torsoRot = -0.04;
+          target.leadThighRot = 0.7 * kt;
+          target.leadShinRot = -0.9 * kt;
+          target.rearThighRot = 0.32 * kt;
+          target.rearShinRot = -0.82 * kt;
+          target.leadArmRot = 0.18;
+          target.leadForearmRot = 0.16;
+          target.rearArmRot = 0.16;
+        } else {
+          target.torsoRot = -0.06;
+          target.leadThighRot = 0.26;
+          target.leadShinRot = -0.28;
+          target.rearThighRot = -0.18;
+          target.rearShinRot = -0.24;
+          target.leadArmRot = -0.08;
+          target.leadForearmRot = 0.06;
+          target.rearArmRot = -0.1;
+        }
+        blendRate = 15;
+        break;
+      }
+      case "punch":
+      case "punch_light":
+      case "punch_heavy": {
+        const isHeavy = this.currentState === "punch_heavy";
+        const activeStart = isHeavy ? 0.1 : 0.05;
+        const activeEnd = isHeavy ? 0.23 : 0.13;
+        const duration = isHeavy ? 0.36 : 0.2;
+        const ext = this.sampleAttackExtension(t, activeStart, activeEnd, duration);
+        const windup = t < activeStart * 0.45 ? Math.sin(t / (activeStart * 0.45) * Math.PI) : 0;
+        const pm = profile.punchExtensionMult;
+        const hm = isHeavy ? profile.heavyLeanMult : 1;
+        if (this.activePunchSide === 0) {
+          target.rigY = -(isHeavy ? 0.04 : 0.025) * ext;
+          target.torsoRot = -(isHeavy ? 0.14 : 0.09) * hm * ext + 0.04 * windup;
+          target.torsoX = (isHeavy ? 0.14 : 0.08) * hm * ext - 0.03 * windup;
+          target.leadArmRot = (isHeavy ? 0.72 : 0.62) * pm * ext - 0.16 * windup;
+          target.leadForearmRot = (isHeavy ? -1.36 : -1.26) * pm * ext + 0.15 * windup;
+          target.leadArmX = (isHeavy ? 0.12 : 0.08) * pm * ext;
+          target.rearArmRot = -0.24 * ext;
+          target.rearForearmRot = 0.18 * ext;
+          target.leadThighRot = (isHeavy ? 0.2 : 0.14) * ext;
+          target.leadShinRot = -(isHeavy ? 0.18 : 0.12) * ext;
+          target.rearThighRot = -(isHeavy ? 0.22 : 0.16) * ext;
+          target.rearShinRot = -(isHeavy ? 0.12 : 0.08) * ext;
+        } else {
+          target.rigY = -(isHeavy ? 0.05 : 0.03) * ext;
+          target.torsoRot = -(isHeavy ? 0.2 : 0.14) * hm * ext + 0.06 * windup;
+          target.torsoX = (isHeavy ? 0.2 : 0.14) * hm * ext - 0.04 * windup;
+          target.rearArmRot = (isHeavy ? 2.22 : 2.1) * pm * ext - 0.2 * windup;
+          target.rearForearmRot = -(isHeavy ? 2.12 : 2) * pm * ext + 0.15 * windup;
+          target.rearArmX = (isHeavy ? 0.5 : 0.44) * pm * ext;
+          target.leadArmRot = -0.58 * ext;
+          target.leadForearmRot = 0.52 * ext;
+          target.leadArmX = -0.14 * ext;
+          target.leadThighRot = (isHeavy ? 0.24 : 0.18) * ext;
+          target.leadShinRot = -(isHeavy ? 0.22 : 0.16) * ext;
+          target.rearThighRot = -(isHeavy ? 0.26 : 0.2) * ext;
+          target.rearShinRot = -(isHeavy ? 0.16 : 0.1) * ext;
+        }
+        blendRate = t <= activeEnd ? 38 : 20;
+        break;
+      }
+      case "kick":
+      case "kick_light":
+      case "kick_heavy": {
+        const isHeavy = this.currentState === "kick_heavy";
+        const isLight = this.currentState === "kick_light";
+        const activeStart = isHeavy ? 0.12 : isLight ? 0.08 : 0.07;
+        const activeEnd = isHeavy ? 0.28 : isLight ? 0.18 : 0.15;
+        const duration = isHeavy ? 0.42 : isLight ? 0.26 : 0.25;
+        const ext = this.sampleAttackExtension(t, activeStart, activeEnd, duration);
+        const km = profile.kickExtensionMult;
+        if (this.activeKickSide === 0) {
+          target.torsoRot = (isHeavy ? 0.18 : 0.12) * ext;
+          target.leadThighRot = (isHeavy ? 1.28 : 1.02) * km * ext;
+          target.leadShinRot = (isHeavy ? 0.24 : 0.18) * km * ext;
+          target.leadThighX = (isHeavy ? 0.1 : 0.06) * km * ext;
+          target.leadThighY = (isHeavy ? 0.08 : 0.04) * ext;
+          target.rearThighRot = -0.12 * ext;
+          target.rearShinRot = -0.08 * ext;
+          target.leadArmRot = -0.16 * ext;
+          target.leadForearmRot = 0.1 * ext;
+          target.rearArmRot = 0.24 * ext;
+        } else {
+          elevateRearLeg = ext > 0.05;
+          target.torsoRot = (isHeavy ? 0.24 : 0.17) * ext;
+          target.torsoX = -(isHeavy ? 0.06 : 0.04) * ext;
+          target.rearThighRot = (isHeavy ? 1.62 : 1.38) * km * ext;
+          target.rearShinRot = (isHeavy ? 0.32 : 0.26) * km * ext;
+          target.rearThighX = (isHeavy ? 0.14 : 0.1) * km * ext;
+          target.rearThighY = (isHeavy ? 0.04 : 0.025) * ext;
+          target.leadThighRot = -0.14 * ext;
+          target.leadShinRot = -0.14 * ext;
+          target.leadArmRot = 0.24 * ext;
+          target.leadForearmRot = 0.14 * ext;
+          target.rearArmRot = -0.26 * ext;
+        }
+        blendRate = t <= activeEnd ? 36 : 18;
+        break;
+      }
+      case "hurt":
+      case "hurt_high":
+      case "hurt_low":
+      case "hurt_heavy": {
+        const isHeavy = this.currentState === "hurt_heavy";
+        const dur = isHeavy ? 0.32 : 0.22;
+        const p2 = Math.min(1, t / dur);
+        const recoil = Math.sin(p2 * Math.PI);
+        target.rigY = -0.03 * recoil;
+        target.torsoX = -(isHeavy ? 0.14 : 0.09) * recoil;
+        target.torsoRot = (isHeavy ? 0.18 : 0.12) * recoil;
+        target.leadArmRot = 0.22 * recoil;
+        target.leadForearmRot = 0.25 * recoil;
+        target.rearArmRot = 0.16 * recoil;
+        target.rearForearmRot = 0.12 * recoil;
+        target.leadThighRot = -0.1 * recoil;
+        target.leadShinRot = -0.16 * recoil;
+        target.rearThighRot = 0.14 * recoil;
+        target.rearShinRot = -0.22 * recoil;
+        blendRate = 32;
+        break;
+      }
+    }
+    const turnPhase = this.getTurnPhase();
+    if (turnPhase === "pivot_out") {
+      target.rigY -= 0.04;
+      target.torsoRot -= 0.09;
+      target.leadArmRot += 0.26;
+      target.leadForearmRot += 0.3;
+      target.leadThighRot += 0.1;
+      target.leadShinRot -= 0.18;
+      target.rearThighRot -= 0.08;
+      target.rearShinRot -= 0.16;
+      blendRate = 30;
+    } else if (turnPhase === "settle_in") {
+      target.rigY -= 0.025;
+      target.torsoRot += 0.06;
+      target.leadArmRot -= 0.12;
+      blendRate = 26;
+    }
+    const alpha = dt > 0 ? Math.min(1, 1 - Math.exp(-blendRate * dt)) : 1;
+    const lerp = (a, b) => a + (b - a) * alpha;
+    const p = this.rigPose;
+    p.rigY = lerp(p.rigY, target.rigY);
+    p.torsoX = lerp(p.torsoX, target.torsoX);
+    p.torsoY = lerp(p.torsoY, target.torsoY);
+    p.torsoRot = lerp(p.torsoRot, target.torsoRot);
+    p.leadArmX = lerp(p.leadArmX, target.leadArmX);
+    p.leadArmRot = lerp(p.leadArmRot, target.leadArmRot);
+    p.leadForearmRot = lerp(p.leadForearmRot, target.leadForearmRot);
+    p.rearArmX = lerp(p.rearArmX, target.rearArmX);
+    p.rearArmRot = lerp(p.rearArmRot, target.rearArmRot);
+    p.rearForearmRot = lerp(p.rearForearmRot, target.rearForearmRot);
+    p.leadThighX = lerp(p.leadThighX, target.leadThighX);
+    p.leadThighY = lerp(p.leadThighY, target.leadThighY);
+    p.leadThighRot = lerp(p.leadThighRot, target.leadThighRot);
+    p.leadShinRot = lerp(p.leadShinRot, target.leadShinRot);
+    p.rearThighX = lerp(p.rearThighX, target.rearThighX);
+    p.rearThighY = lerp(p.rearThighY, target.rearThighY);
+    p.rearThighRot = lerp(p.rearThighRot, target.rearThighRot);
+    p.rearShinRot = lerp(p.rearShinRot, target.rearShinRot);
+    const base = rigGroup.userData.basePositions;
+    if (base) {
+      torsoGroup.position.set(base.torsoGroup.x + p.torsoX, base.torsoGroup.y + p.torsoY, base.torsoGroup.z);
+      leadUpperArm.position.set(base.leadUpperArm.x + p.leadArmX, base.leadUpperArm.y, base.leadUpperArm.z);
+      if (base.rearUpperArm) {
+        rearUpperArm.position.set(base.rearUpperArm.x + p.rearArmX, base.rearUpperArm.y, base.rearUpperArm.z);
+      }
+      leadThigh.position.set(base.leadThigh.x + p.leadThighX, base.leadThigh.y + p.leadThighY, base.leadThigh.z);
+      rearThigh.position.set(
+        base.rearThigh.x + p.rearThighX,
+        base.rearThigh.y + p.rearThighY,
+        elevateRearLeg ? 8e-3 : base.rearThigh.z
+      );
+    }
+    rigGroup.position.set(0, p.rigY, 0);
+    torsoGroup.rotation.set(0, 0, p.torsoRot);
+    leadUpperArm.rotation.set(0, 0, p.leadArmRot);
+    leadForearm.rotation.set(0, 0, p.leadForearmRot);
+    rearUpperArm.rotation.set(0, 0, p.rearArmRot);
+    rearForearm.rotation.set(0, 0, p.rearForearmRot);
+    leadThigh.rotation.set(0, 0, p.leadThighRot);
+    leadShin.rotation.set(0, 0, p.leadShinRot);
+    rearThigh.rotation.set(0, 0, p.rearThighRot);
+    rearShin.rotation.set(0, 0, p.rearShinRot);
+    const groundShadow = rigGroup.getObjectByName("aynur_ground_shadow");
+    if (groundShadow) {
+      const h = Math.max(0, this.locoCtx.posY);
+      groundShadow.position.y = -h - p.rigY + 0.015;
+      const sScale = Math.max(0.45, 1 - h * 0.14);
+      groundShadow.scale.set(sScale, sScale, 1);
+    }
+  }
+  updateAvatarSprite(t, dt = 0.016) {
     const avatarGroup = this.bones.root?.getObjectByName("aynur_avatar_group");
     if (!avatarGroup) return;
-    const dir = avatarGroup.scale.x < 0 ? -1 : 1;
+    const avatarPlane = avatarGroup.getObjectByName("aynur_avatar_plane");
+    const rigGroup = avatarGroup.getObjectByName("aynur_rig_group");
+    const turnFrontMesh = avatarGroup.getObjectByName("aynur_turn_front_mesh");
+    const dir = rigGroup ? this.visualFacingTarget : avatarGroup.scale.x < 0 ? -1 : 1;
+    const appliedFacingScaleX = rigGroup ? this.visualFacingCurrent : dir;
+    if (rigGroup && turnFrontMesh && turnFrontMesh.userData.frontReady && this.getTurnPhase() === "front_bridge" && this.isAynurPilotedState(this.currentState)) {
+      if (avatarPlane) avatarPlane.visible = false;
+      rigGroup.visible = false;
+      turnFrontMesh.visible = true;
+      avatarGroup.position.set(0, -0.03, 0);
+      avatarGroup.rotation.set(0, 0, 0);
+      avatarGroup.scale.set(appliedFacingScaleX, 1, 1);
+      return;
+    }
+    if (turnFrontMesh) turnFrontMesh.visible = false;
+    if (rigGroup && rigGroup.userData.rigReady && this.isAynurPilotedState(this.currentState)) {
+      if (avatarPlane) avatarPlane.visible = false;
+      rigGroup.visible = true;
+      avatarGroup.position.set(0, 0, 0);
+      avatarGroup.rotation.set(0, 0, 0);
+      avatarGroup.scale.set(appliedFacingScaleX, 1, 1);
+      this.updateAynurArticulatedRig(rigGroup, t, dt);
+      return;
+    }
+    if (avatarPlane) avatarPlane.visible = true;
+    if (rigGroup) rigGroup.visible = false;
     let posX = 0;
     let posY = 0;
     let rotZ = 0;
@@ -964,7 +2599,7 @@ class AnimationController {
     }
     avatarGroup.position.set(posX, posY, 0);
     avatarGroup.rotation.set(0, 0, rotZ);
-    avatarGroup.scale.set(dir * scaleX, scaleY, 1);
+    avatarGroup.scale.set(appliedFacingScaleX * scaleX, scaleY, 1);
   }
   applyBlendedPose(poseA, poseB, alpha) {
     const boneKeys = [
@@ -1652,13 +3287,18 @@ class Fighter {
   isVictorious = false;
   // Hit stop micro freeze frame
   hitStopTimer = 0;
+  // Independent alternating strike-side trackers (advance only on accepted attacks)
+  nextPunchSide = 0;
+  nextKickSide = 0;
+  /** When true (e.g. holding a melee weapon in the lead hand), grounded punches always swing the lead weapon-carrying hand */
+  forceLeadPunchHand = false;
   // Hurtbox Bounds (World-space approximations for collision & attacks)
   hurtboxRadius = 0.45;
   hurtboxHeight = 1.85;
   constructor(playerId, config, customMeshResult) {
     this.playerId = playerId;
     this.config = config;
-    this.meshResult = customMeshResult || ProceduralHumanoid.create(config);
+    this.meshResult = customMeshResult || ProceduralHumanoid.create(config, true);
     this.root = this.meshResult.root;
     this.anim = new AnimationController(this.meshResult.bones);
     this.resetForRound(playerId === 1 ? -4 : 4, playerId === 1 ? 1 : -1);
@@ -1681,8 +3321,15 @@ class Fighter {
     this.hitStopTimer = 0;
     this.isKnockedOut = false;
     this.isVictorious = false;
+    this.nextPunchSide = 0;
+    this.nextKickSide = 0;
+    this.forceLeadPunchHand = false;
     this.root.position.copy(this.position);
     this.updateFacing();
+    this.anim.snapVisualFacing(this.facing);
+    this.anim.resetLocomotionState();
+    this.anim.setActivePunchSide(0);
+    this.anim.setActiveKickSide(0);
     this.anim.play("idle", true);
   }
   updateFacing() {
@@ -1691,6 +3338,7 @@ class Fighter {
       this.root.rotation.y = 0;
       const absScaleX = Math.abs(avatarGroup.scale.x) || 1;
       avatarGroup.scale.x = this.facing === 1 ? absScaleX : -absScaleX;
+      this.anim?.snapVisualFacing(this.facing);
       return;
     }
     this.root.rotation.y = this.facing === 1 ? Math.PI * 0.38 : -Math.PI * 0.38;
@@ -1701,7 +3349,14 @@ class Fighter {
     const shouldFace = opponentX > this.position.x ? 1 : -1;
     if (this.facing !== shouldFace) {
       this.facing = shouldFace;
-      this.updateFacing();
+      const avatarGroup = this.root.getObjectByName("aynur_avatar_group");
+      const rigGroup = avatarGroup?.getObjectByName("aynur_rig_group");
+      if (avatarGroup && rigGroup) {
+        this.root.rotation.y = 0;
+        this.anim.triggerVisualTurn(this.facing);
+      } else {
+        this.updateFacing();
+      }
     }
   }
   // --- ACTIONS ---
@@ -1776,6 +3431,7 @@ class Fighter {
     if (heavy) {
       return this.punchHeavy();
     }
+    if (this.cannotAttack()) return false;
     const attack = {
       type: "punch",
       name: "Punch",
@@ -1801,6 +3457,7 @@ class Fighter {
     if (heavy) {
       return this.kickHeavy();
     }
+    if (this.cannotAttack()) return false;
     const attack = {
       type: "kick",
       name: "Kick",
@@ -1987,6 +3644,17 @@ class Fighter {
     this.currentAttack = attack;
     this.attackTimer = 0;
     this.hasHit = false;
+    if (animState === "punch" || animState === "punch_light" || animState === "punch_heavy") {
+      if (this.forceLeadPunchHand) {
+        this.anim.setActivePunchSide(0);
+      } else {
+        this.anim.setActivePunchSide(this.nextPunchSide);
+        this.nextPunchSide = this.nextPunchSide === 0 ? 1 : 0;
+      }
+    } else if (animState === "kick" || animState === "kick_light" || animState === "kick_heavy") {
+      this.anim.setActiveKickSide(this.nextKickSide);
+      this.nextKickSide = this.nextKickSide === 0 ? 1 : 0;
+    }
     if (this.isGrounded) {
       if (attack.type === "punch_heavy") {
         this.velocity.x = this.facing * 1.5;
@@ -2066,7 +3734,7 @@ class Fighter {
     else if (charId.includes("05") || charId.includes("maya") || charId.includes("sevil")) vicAnim = "victory_maya";
     this.anim.play(vicAnim, true);
   }
-  update(dt, arenaHalfWidth) {
+  update(dt, arenaHalfWidth, locomotionOverride) {
     if (this.specialCooldown > 0) {
       this.specialCooldown = Math.max(0, this.specialCooldown - dt);
     }
@@ -2128,6 +3796,15 @@ class Fighter {
     }
     this.position.z = 0;
     this.root.position.copy(this.position);
+    this.anim.setLocomotionContext({
+      vx: this.velocity.x,
+      vz: locomotionOverride ? locomotionOverride.vz : 0,
+      vy: this.velocity.y,
+      posY: this.position.y,
+      isGrounded: this.isGrounded,
+      facing: this.facing,
+      mode: locomotionOverride ? locomotionOverride.mode : "versus"
+    });
     this.anim.update(dt);
   }
   getProjectileSpawnPosition() {
@@ -2147,7 +3824,7 @@ class CharacterModelLoader {
    */
   static async loadCharacterModel(config) {
     if (!config.modelPath || config.previewImagePath || config.id === "aynur" || config.id === "sevil") {
-      return ProceduralHumanoid.create(config);
+      return ProceduralHumanoid.create(config, true);
     }
     try {
       const gltf = await new Promise((resolve, reject) => {
@@ -2199,7 +3876,7 @@ class CharacterModelLoader {
       };
     } catch (err) {
       console.warn(`[CharacterModelLoader] Notice: Custom model "${config.modelPath}" for ${config.name} not found or failed to load. Using procedural articulated humanoid fallback.`);
-      return ProceduralHumanoid.create(config);
+      return ProceduralHumanoid.create(config, true);
     }
   }
   /**
@@ -3084,6 +4761,2372 @@ class CharacterPreviewRenderer {
   }
 }
 
+class Punk3DController {
+  static CHARACTER_GLTF_PATH = "/assets/enemies/punk_3d/punk_character.gltf";
+  static HAIR_GLTF_PATH = "/assets/enemies/punk_3d/Hair_SimpleParted.gltf";
+  static ANIM_GLB_PATH = "/assets/enemies/punk_3d/UAL1_Standard.glb";
+  static loader = new GLTFLoader();
+  static templateScene = null;
+  static sharedClips = /* @__PURE__ */ new Map();
+  static preloadPromise = null;
+  static fabricTexture = null;
+  root;
+  mixer;
+  currentState = "idle";
+  currentYaw = -Math.PI * 0.5;
+  targetYaw = -Math.PI * 0.5;
+  isUsingGLTF = false;
+  modelContainer;
+  actions = /* @__PURE__ */ new Map();
+  activeAction = null;
+  attackAlternate = 0;
+  guardBones = {};
+  tintMaterials = [];
+  disposed = false;
+  constructor(initialFacing = -1) {
+    this.root = new THREE.Group();
+    this.root.name = "punk_3d_root";
+    this.currentYaw = initialFacing === 1 ? Math.PI * 0.5 : -Math.PI * 0.5;
+    this.targetYaw = this.currentYaw;
+    this.modelContainer = new THREE.Group();
+    this.modelContainer.name = "punk_3d_model_container";
+    this.modelContainer.rotation.y = this.currentYaw;
+    this.root.add(this.modelContainer);
+    const fallbackGroup = this.buildVolumetricFallbackPunk();
+    this.modelContainer.add(fallbackGroup);
+    this.mixer = new THREE.AnimationMixer(fallbackGroup);
+    this.setupFallbackClips(fallbackGroup);
+    this.playState("idle", true);
+    if (typeof document !== "undefined" && typeof document.createElementNS === "function") {
+      Punk3DController.preloadAssets().then((ready) => {
+        if (ready && !this.disposed) {
+          this.upgradeToClonedGLTF();
+        }
+      });
+    }
+  }
+  static preloadAssets() {
+    if (this.templateScene && this.sharedClips.size > 0) {
+      return Promise.resolve(true);
+    }
+    if (this.preloadPromise) {
+      return this.preloadPromise;
+    }
+    if (typeof document === "undefined" || typeof document.createElementNS !== "function") {
+      return Promise.resolve(false);
+    }
+    this.preloadPromise = new Promise(async (resolve) => {
+      try {
+        const [charGltf, hairGltf, animGltf] = await Promise.all([
+          this.loadGLTF(this.CHARACTER_GLTF_PATH),
+          this.loadGLTF(this.HAIR_GLTF_PATH),
+          this.loadGLTF(this.ANIM_GLB_PATH)
+        ]);
+        const baseScene = charGltf.scene;
+        baseScene.updateMatrixWorld(true);
+        this.decorateTemplateWith3DPunkDetails(baseScene, hairGltf.scene);
+        this.templateScene = baseScene;
+        for (const clip of animGltf.animations || []) {
+          this.sharedClips.set(clip.name, clip);
+        }
+        resolve(true);
+      } catch (err) {
+        console.warn("[Punk3DController] GLTF load failed, retaining volumetric articulated 3D fallback:", err);
+        resolve(false);
+      }
+    });
+    return this.preloadPromise;
+  }
+  static loadGLTF(url) {
+    return new Promise((resolve, reject) => {
+      this.loader.load(url, (gltf) => resolve(gltf), void 0, (err) => reject(err));
+    });
+  }
+  static getFabricBumpTexture() {
+    if (typeof document === "undefined" || typeof document.createElementNS !== "function") return null;
+    if (this.fabricTexture) return this.fabricTexture;
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#e8e8f0";
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = "#d0d0e0";
+    for (let y = 0; y < 64; y += 4) {
+      ctx.fillRect(0, y, 64, 1);
+    }
+    for (let x = 0; x < 64; x += 8) {
+      ctx.fillRect(x, 0, 1, 64);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 6);
+    tex.needsUpdate = true;
+    this.fabricTexture = tex;
+    return tex;
+  }
+  /**
+   * Attaches official Quaternius Hair_SimpleParted + golden spiky punk locks,
+   * sculpted 3D crimson bandana knot/tails, asymmetric pushed-up right sleeve cuff,
+   * and 3D outer-thigh cargo pocket pouches to the bind-pose skeleton bones.
+   */
+  static decorateTemplateWith3DPunkDetails(baseScene, hairScene) {
+    baseScene.updateMatrixWorld(true);
+    const headBone = baseScene.getObjectByName("Head");
+    const neckBone = baseScene.getObjectByName("neck_01");
+    const spine3Bone = baseScene.getObjectByName("spine_03");
+    const upperArmRBone = baseScene.getObjectByName("upperarm_r");
+    const thighLBone = baseScene.getObjectByName("thigh_l");
+    const thighRBone = baseScene.getObjectByName("thigh_r");
+    const goldHairMat = new THREE.MeshStandardMaterial({
+      color: 16436245,
+      roughness: 0.48,
+      metalness: 0.08
+    });
+    const darkGoldHairMat = new THREE.MeshStandardMaterial({
+      color: 13273604,
+      roughness: 0.55,
+      metalness: 0.05
+    });
+    if (headBone) {
+      const hairClone = hairScene.clone(true);
+      hairClone.traverse((child) => {
+        if (child.isMesh) {
+          const m = child;
+          m.material = goldHairMat;
+          m.castShadow = true;
+        }
+      });
+      baseScene.add(hairClone);
+      hairClone.updateMatrixWorld(true);
+      headBone.attach(hairClone);
+      const spikeOffsets = [
+        [0, 1.84, 0.01, 0.25, 0],
+        [-0.038, 1.83, 0.02, 0.28, 0.22],
+        [0.038, 1.83, 0.02, 0.28, -0.22],
+        [0, 1.82, -0.04, -0.25, 0],
+        [-0.045, 1.8, -0.02, -0.1, 0.35],
+        [0.045, 1.8, -0.02, -0.1, -0.35]
+      ];
+      for (let i = 0; i < spikeOffsets.length; i++) {
+        const [sx, sy, sz, rx, rz] = spikeOffsets[i];
+        const spike = new THREE.Mesh(
+          new THREE.ConeGeometry(0.032, 0.095, 6),
+          i % 2 === 0 ? goldHairMat : darkGoldHairMat
+        );
+        spike.position.set(sx, sy, sz);
+        spike.rotation.set(rx, 0, rz);
+        spike.castShadow = true;
+        baseScene.add(spike);
+        spike.updateMatrixWorld(true);
+        headBone.attach(spike);
+      }
+    }
+    if (neckBone) {
+      const scarfMat = new THREE.MeshStandardMaterial({
+        color: 14427686,
+        roughness: 0.55,
+        metalness: 0.04
+      });
+      const scarfTorus = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.03, 10, 20), scarfMat);
+      scarfTorus.position.set(0, 1.485, 5e-3);
+      scarfTorus.rotation.x = Math.PI * 0.5 + 0.15;
+      scarfTorus.castShadow = true;
+      baseScene.add(scarfTorus);
+      scarfTorus.updateMatrixWorld(true);
+      neckBone.attach(scarfTorus);
+      const vDrape = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.14, 4), scarfMat);
+      vDrape.position.set(0, 1.39, 0.088);
+      vDrape.rotation.x = Math.PI + 0.18;
+      vDrape.rotation.y = Math.PI * 0.25;
+      baseScene.add(vDrape);
+      vDrape.updateMatrixWorld(true);
+      neckBone.attach(vDrape);
+      const knot = new THREE.Mesh(new THREE.DodecahedronGeometry(0.032, 0), scarfMat);
+      knot.position.set(-0.095, 1.49, -0.02);
+      baseScene.add(knot);
+      knot.updateMatrixWorld(true);
+      neckBone.attach(knot);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.11, 0.018), scarfMat);
+      tail.position.set(-0.125, 1.44, -0.035);
+      tail.rotation.z = 0.38;
+      baseScene.add(tail);
+      tail.updateMatrixWorld(true);
+      neckBone.attach(tail);
+    }
+    if (spine3Bone) {
+      const badgeMat = new THREE.MeshStandardMaterial({
+        color: 16436245,
+        roughness: 0.32,
+        metalness: 0.45
+      });
+      const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.012, 12), badgeMat);
+      badge.rotation.x = Math.PI * 0.5;
+      badge.position.set(0.092, 1.31, 0.118);
+      baseScene.add(badge);
+      badge.updateMatrixWorld(true);
+      spine3Bone.attach(badge);
+    }
+    if (upperArmRBone) {
+      const cuffMat = new THREE.MeshStandardMaterial({
+        color: 4988309,
+        roughness: 0.65,
+        metalness: 0.06
+      });
+      const elbowRoll = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.02, 8, 16), cuffMat);
+      elbowRoll.rotation.y = Math.PI * 0.5;
+      elbowRoll.position.set(-0.445, 1.455, -0.068);
+      baseScene.add(elbowRoll);
+      elbowRoll.updateMatrixWorld(true);
+      upperArmRBone.attach(elbowRoll);
+    }
+    const pocketMat = new THREE.MeshStandardMaterial({
+      color: 1976635,
+      roughness: 0.72,
+      metalness: 0.08
+    });
+    if (thighLBone) {
+      const pocketL = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.16, 0.11), pocketMat);
+      pocketL.position.set(0.215, 0.7, -0.02);
+      baseScene.add(pocketL);
+      pocketL.updateMatrixWorld(true);
+      thighLBone.attach(pocketL);
+    }
+    if (thighRBone) {
+      const pocketR = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.16, 0.11), pocketMat);
+      pocketR.position.set(-0.215, 0.7, -0.02);
+      baseScene.add(pocketR);
+      pocketR.updateMatrixWorld(true);
+      thighRBone.attach(pocketR);
+    }
+  }
+  upgradeToClonedGLTF() {
+    if (!Punk3DController.templateScene) return;
+    const cloned = SkeletonUtils.clone(Punk3DController.templateScene);
+    cloned.name = "punk_quaternius_clone";
+    cloned.scale.set(1.14, 1.14, 1.14);
+    const fabricBump = Punk3DController.getFabricBumpTexture();
+    this.tintMaterials = [];
+    cloned.traverse((child) => {
+      if (child.isMesh) {
+        const mesh = child;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        const cloneOneMat = (m) => {
+          const cMat = m.clone();
+          cMat.vertexColors = false;
+          if (cMat.name && (cMat.name.includes("Jacket") || cMat.name.includes("Pants") || cMat.name.includes("Scarf")) && fabricBump) {
+            cMat.bumpMap = fabricBump;
+            cMat.bumpScale = 8e-3;
+          }
+          if (cMat.color) {
+            this.tintMaterials.push({ mat: cMat, baseColor: cMat.color.clone() });
+          }
+          return cMat;
+        };
+        if (Array.isArray(mesh.material)) {
+          mesh.material = mesh.material.map(cloneOneMat);
+        } else if (mesh.material) {
+          mesh.material = cloneOneMat(mesh.material);
+        }
+      }
+    });
+    this.guardBones = {
+      upperArmL: cloned.getObjectByName("upperarm_l"),
+      lowerArmL: cloned.getObjectByName("lowerarm_l"),
+      upperArmR: cloned.getObjectByName("upperarm_r"),
+      lowerArmR: cloned.getObjectByName("lowerarm_r"),
+      spine: cloned.getObjectByName("spine_02")
+    };
+    this.mixer.stopAllAction();
+    this.modelContainer.clear();
+    this.modelContainer.add(cloned);
+    this.mixer = new THREE.AnimationMixer(cloned);
+    this.actions.clear();
+    this.activeAction = null;
+    const mapClip = (key, clipName, loop) => {
+      const clip = Punk3DController.sharedClips.get(clipName);
+      if (!clip) return;
+      const act = this.mixer.clipAction(clip);
+      if (loop) {
+        act.setLoop(THREE.LoopRepeat, Infinity);
+      } else {
+        act.setLoop(THREE.LoopOnce, 1);
+        act.clampWhenFinished = true;
+      }
+      this.actions.set(key, act);
+    };
+    mapClip("idle", "Idle_Loop", true);
+    mapClip("walk", "Walk_Loop", true);
+    mapClip("attack_0", "Punch_Jab", false);
+    mapClip("attack_1", "Punch_Cross", false);
+    mapClip("hit", "Hit_Chest", false);
+    mapClip("ko", "Death01", false);
+    this.isUsingGLTF = true;
+    const prevState = this.currentState;
+    this.playState(prevState, true);
+  }
+  playState(state, force = false) {
+    if (this.currentState === state && !force && this.activeAction) return;
+    this.currentState = state;
+    let actionKey = state;
+    if (state === "attack") {
+      actionKey = this.attackAlternate % 2 === 0 ? "attack_0" : "attack_1";
+      this.attackAlternate++;
+    }
+    const nextAction = this.actions.get(actionKey) || this.actions.get("idle");
+    if (!nextAction) return;
+    if (this.activeAction === nextAction && force) {
+      nextAction.reset().play();
+      return;
+    }
+    nextAction.enabled = true;
+    nextAction.reset();
+    if (state === "attack") {
+      nextAction.setEffectiveTimeScale(1.45);
+    } else if (state === "hit") {
+      nextAction.setEffectiveTimeScale(1.35);
+    } else if (state === "ko") {
+      nextAction.setEffectiveTimeScale(1.15);
+    } else {
+      nextAction.setEffectiveTimeScale(1);
+    }
+    if (this.activeAction && this.activeAction !== nextAction) {
+      this.activeAction.crossFadeTo(nextAction, 0.12, false);
+    }
+    nextAction.play();
+    this.activeAction = nextAction;
+  }
+  setHitFlash(active) {
+    for (const item of this.tintMaterials) {
+      if (active) {
+        item.mat.color.setHex(16742263);
+        item.mat.emissive.setHex(5574929);
+      } else {
+        item.mat.color.copy(item.baseColor);
+        item.mat.emissive.setHex(0);
+      }
+    }
+  }
+  /**
+   * Updates per-enemy AnimationMixer, stride-speed timeScale matching,
+   * smooth 3D body yaw toward actual horizontal/depth movement, and fighting guard posture.
+   */
+  update(dt, moveVx, moveVz, facingPlayerX) {
+    const planarSpeed = Math.hypot(moveVx, moveVz);
+    if (this.currentState === "walk" && this.activeAction) {
+      const strideScale = Math.max(0.65, Math.min(1.65, planarSpeed / 2.45));
+      this.activeAction.setEffectiveTimeScale(strideScale);
+    }
+    this.mixer.update(dt);
+    if (this.isUsingGLTF && (this.currentState === "idle" || this.currentState === "walk")) {
+      if (this.guardBones.lowerArmL) {
+        this.guardBones.lowerArmL.rotation.z += 0.85;
+        this.guardBones.lowerArmL.rotation.x += 0.35;
+      }
+      if (this.guardBones.lowerArmR) {
+        this.guardBones.lowerArmR.rotation.z -= 0.95;
+        this.guardBones.lowerArmR.rotation.x += 0.4;
+      }
+    }
+    if (this.currentState !== "ko") {
+      if (planarSpeed > 0.22 && this.currentState === "walk") {
+        this.targetYaw = Math.atan2(moveVx, moveVz);
+      } else {
+        this.targetYaw = facingPlayerX === 1 ? Math.PI * 0.44 : -Math.PI * 0.44;
+      }
+      let diff = this.targetYaw - this.currentYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.currentYaw += diff * Math.min(1, dt * 13.5);
+      this.modelContainer.rotation.y = this.currentYaw;
+    }
+  }
+  dispose() {
+    this.disposed = true;
+    this.mixer.stopAllAction();
+  }
+  // --- VOLUMETRIC ARTICULATED 3D FALLBACK (Before async GLTF resolve or in headless Node tests) ---
+  buildVolumetricFallbackPunk() {
+    const g = new THREE.Group();
+    g.name = "punk_volumetric_fallback";
+    const skinMat = new THREE.MeshStandardMaterial({ color: 15843995, roughness: 0.6 });
+    const jacketMat = new THREE.MeshStandardMaterial({ color: 8141549, roughness: 0.5 });
+    const scarfMat = new THREE.MeshStandardMaterial({ color: 14427686, roughness: 0.55 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 16436245, roughness: 0.45 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 2568776, roughness: 0.7 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 14427686, roughness: 0.5 });
+    for (const m of [skinMat, jacketMat, scarfMat, hairMat, pantsMat, shoeMat]) {
+      this.tintMaterials.push({ mat: m, baseColor: m.color.clone() });
+    }
+    const hips = new THREE.Group();
+    hips.name = "fb_hips";
+    hips.position.set(0, 0.98, 0);
+    g.add(hips);
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.26), jacketMat);
+    torso.name = "fb_torso";
+    torso.position.set(0, 0.28, 0);
+    hips.add(torso);
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.045, 8, 14), scarfMat);
+    scarf.rotation.x = Math.PI * 0.5;
+    scarf.position.set(0, 0.56, 0.02);
+    hips.add(scarf);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), skinMat);
+    head.position.set(0, 0.72, 0);
+    hips.add(head);
+    const hair = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.22, 7), hairMat);
+    hair.position.set(0, 0.86, -0.01);
+    hips.add(hair);
+    const armL = new THREE.Group();
+    armL.name = "fb_arm_l";
+    armL.position.set(0.28, 0.48, 0);
+    const sleeveL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.48, 8), jacketMat);
+    sleeveL.position.y = -0.22;
+    armL.add(sleeveL);
+    hips.add(armL);
+    const armR = new THREE.Group();
+    armR.name = "fb_arm_r";
+    armR.position.set(-0.28, 0.48, 0);
+    const upperSleeveR = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.07, 0.24, 8), jacketMat);
+    upperSleeveR.position.y = -0.1;
+    const bareForearmR = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.05, 0.24, 8), skinMat);
+    bareForearmR.position.y = -0.32;
+    armR.add(upperSleeveR, bareForearmR);
+    hips.add(armR);
+    const legL = new THREE.Group();
+    legL.name = "fb_leg_l";
+    legL.position.set(0.13, 0, 0);
+    const pantL = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.78, 8), pantsMat);
+    pantL.position.y = -0.39;
+    const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.16, 0.26), shoeMat);
+    shoeL.position.set(0, -0.86, 0.04);
+    legL.add(pantL, shoeL);
+    hips.add(legL);
+    const legR = new THREE.Group();
+    legR.name = "fb_leg_r";
+    legR.position.set(-0.13, 0, 0);
+    const pantR = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.78, 8), pantsMat);
+    pantR.position.y = -0.39;
+    const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.16, 0.26), shoeMat);
+    shoeR.position.set(0, -0.86, 0.04);
+    legR.add(pantR, shoeR);
+    hips.add(legR);
+    return g;
+  }
+  setupFallbackClips(root) {
+    const q = (rx, ry, rz) => {
+      const qq = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
+      return [qq.x, qq.y, qq.z, qq.w];
+    };
+    const idleClip = new THREE.AnimationClip("fb_idle", 1, [
+      new THREE.QuaternionKeyframeTrack("fb_arm_l.quaternion", [0, 0.5, 1], [...q(-0.7, 0, 0), ...q(-0.8, 0, 0), ...q(-0.7, 0, 0)]),
+      new THREE.QuaternionKeyframeTrack("fb_arm_r.quaternion", [0, 0.5, 1], [...q(-0.8, 0, 0), ...q(-0.7, 0, 0), ...q(-0.8, 0, 0)])
+    ]);
+    const walkClip = new THREE.AnimationClip("fb_walk", 0.8, [
+      new THREE.QuaternionKeyframeTrack("fb_leg_l.quaternion", [0, 0.2, 0.4, 0.6, 0.8], [...q(0, 0, 0), ...q(-0.5, 0, 0), ...q(0, 0, 0), ...q(0.5, 0, 0), ...q(0, 0, 0)]),
+      new THREE.QuaternionKeyframeTrack("fb_leg_r.quaternion", [0, 0.2, 0.4, 0.6, 0.8], [...q(0, 0, 0), ...q(0.5, 0, 0), ...q(0, 0, 0), ...q(-0.5, 0, 0), ...q(0, 0, 0)]),
+      new THREE.QuaternionKeyframeTrack("fb_arm_l.quaternion", [0, 0.2, 0.4, 0.6, 0.8], [...q(-0.6, 0, 0), ...q(-0.3, 0, 0), ...q(-0.6, 0, 0), ...q(-0.9, 0, 0), ...q(-0.6, 0, 0)]),
+      new THREE.QuaternionKeyframeTrack("fb_arm_r.quaternion", [0, 0.2, 0.4, 0.6, 0.8], [...q(-0.6, 0, 0), ...q(-0.9, 0, 0), ...q(-0.6, 0, 0), ...q(-0.3, 0, 0), ...q(-0.6, 0, 0)])
+    ]);
+    const atkClip = new THREE.AnimationClip("fb_attack", 0.4, [
+      new THREE.QuaternionKeyframeTrack("fb_arm_r.quaternion", [0, 0.12, 0.24, 0.4], [...q(-0.6, 0, 0), ...q(-0.2, 0, 0), ...q(-1.55, 0, 0), ...q(-0.6, 0, 0)])
+    ]);
+    const hitClip = new THREE.AnimationClip("fb_hit", 0.3, [
+      new THREE.QuaternionKeyframeTrack("fb_hips.quaternion", [0, 0.12, 0.3], [...q(0, 0, 0), ...q(-0.35, 0, 0), ...q(0, 0, 0)])
+    ]);
+    const koClip = new THREE.AnimationClip("fb_ko", 0.6, [
+      new THREE.QuaternionKeyframeTrack("fb_hips.quaternion", [0, 0.6], [...q(0, 0, 0), ...q(-1.48, 0, 0)]),
+      new THREE.VectorKeyframeTrack("fb_hips.position", [0, 0.6], [0, 0.98, 0, 0, 0.22, 0])
+    ]);
+    const reg = (key, clip, loop) => {
+      const act = this.mixer.clipAction(clip, root);
+      if (loop) {
+        act.setLoop(THREE.LoopRepeat, Infinity);
+      } else {
+        act.setLoop(THREE.LoopOnce, 1);
+        act.clampWhenFinished = true;
+      }
+      this.actions.set(key, act);
+    };
+    reg("idle", idleClip, true);
+    reg("walk", walkClip, true);
+    reg("attack_0", atkClip, false);
+    reg("attack_1", atkClip, false);
+    reg("hit", hitClip, false);
+    reg("ko", koClip, false);
+  }
+}
+
+const CAREER_FLOOR_MIN_Z = -2.35;
+const CAREER_FLOOR_MAX_Z = 2.15;
+const CAREER_DEPTH_TOLERANCE = 0.82;
+const CAREER_CRATE_HALF_X = 0.495;
+const CAREER_CRATE_HALF_Z = 0.495;
+const CAREER_CRATE_HEIGHT = 0.95;
+const CAREER_FIGHTER_CRATE_DEPTH_RADIUS = 0.085;
+const CAREER_BACKUP_DURATION = 8;
+const CAREER_PROGRESS_STORAGE_KEY = "street_legends_career_progress_v1";
+const STREET_LENGTH = 72;
+const CAREER_MISSIONS = {
+  mission_1: {
+    id: "mission_1",
+    number: 1,
+    title: "NEON STREET SWEEP",
+    subtitle: "MISSION 1 • DOWNTOWN ALLEY & DOCKS",
+    description: "Clear 3 street waves and defeat Syndicate Enforcer Viktor Kane. Smash crates for Pipe/Knife pickups and call Police Backup once per mission.",
+    envTheme: "street",
+    streetLength: 72,
+    waves: [
+      {
+        id: 1,
+        label: "WAVE 1 • ALLEY AMBUSH",
+        triggerX: 7.5,
+        lockMinX: 1.5,
+        lockMaxX: 19,
+        spawns: [
+          { name: "RAVEN", archetype: "punk", offsetX: 10.5, z: -0.7 },
+          { name: "VEX", archetype: "punk", offsetX: 12.2, z: 0.9 }
+        ]
+      },
+      {
+        id: 2,
+        label: "WAVE 2 • NEON CROSSING",
+        triggerX: 25.5,
+        lockMinX: 19.5,
+        lockMaxX: 37,
+        spawns: [
+          { name: "SHIV", archetype: "striker", offsetX: 10, z: -1.1 },
+          { name: "KNOX", archetype: "bruiser", offsetX: 12.4, z: 0.2 },
+          { name: "DART", archetype: "punk", offsetX: -8.5, z: 1.1 }
+        ]
+      },
+      {
+        id: 3,
+        label: "WAVE 3 • DOCKSIDE BLOCKADE",
+        triggerX: 43.5,
+        lockMinX: 37.5,
+        lockMaxX: 55,
+        spawns: [
+          { name: "BLADE", archetype: "striker", offsetX: 10.2, z: -0.9 },
+          { name: "SLEDGE", archetype: "bruiser", offsetX: 12.2, z: 0.8 },
+          { name: "GRIT", archetype: "punk", offsetX: -8.8, z: -0.2 }
+        ]
+      },
+      {
+        id: 4,
+        label: "BOSS • VIKTOR KANE",
+        triggerX: 58,
+        lockMinX: 52,
+        lockMaxX: 70,
+        isBoss: true,
+        spawns: [
+          { name: "VIKTOR KANE", archetype: "boss", offsetX: 10.8, z: 0 },
+          { name: "ENFORCER", archetype: "striker", offsetX: 12.5, z: -1.2 }
+        ]
+      }
+    ],
+    crates: [
+      { id: "crate_1", x: 9.5, z: -1.45, dropWeapon: "pipe" },
+      { id: "crate_2", x: 28, z: 1.25, dropWeapon: "knife" },
+      { id: "crate_3", x: 46.5, z: -1.35, dropWeapon: "pipe" },
+      { id: "crate_4", x: 57.5, z: 1.25, dropWeapon: "knife" }
+    ]
+  },
+  mission_2: {
+    id: "mission_2",
+    number: 2,
+    title: "RAIL YARD LOCKDOWN",
+    subtitle: "MISSION 2 • FREIGHT SIDING & TURNTABLE",
+    description: "Break through the night freight yard lockdown: clear the opening siding patrol, survive the multi-lane freight ambush, and defeat Iron Warden Kross.",
+    envTheme: "railyard",
+    streetLength: 62,
+    waves: [
+      {
+        id: 1,
+        label: "STAGE 1 • SIDING PATROL",
+        triggerX: 7.5,
+        lockMinX: 1.5,
+        lockMaxX: 19.5,
+        spawns: [
+          { name: "SPARK", archetype: "punk", offsetX: 9.8, z: -0.95 },
+          { name: "COIL", archetype: "punk", offsetX: 11.4, z: 0.95 },
+          { name: "AXLE", archetype: "striker", offsetX: 12.6, z: 0 }
+        ]
+      },
+      {
+        id: 2,
+        label: "STAGE 2 • FREIGHT JUNCTION AMBUSH",
+        triggerX: 25.5,
+        lockMinX: 19.5,
+        lockMaxX: 37.5,
+        spawns: [
+          { name: "CRANK", archetype: "bruiser", offsetX: 10.5, z: 0.25 },
+          { name: "RAZOR", archetype: "striker", offsetX: 12.2, z: -1.35 },
+          { name: "BOLT", archetype: "punk", offsetX: -8.6, z: 1.3 },
+          { name: "SPIKE", archetype: "punk", offsetX: 9.2, z: 1.4 }
+        ]
+      },
+      {
+        id: 3,
+        label: "BOSS • WARDEN KROSS",
+        triggerX: 43.5,
+        lockMinX: 37.5,
+        lockMaxX: 56.5,
+        isBoss: true,
+        spawns: [
+          { name: "WARDEN KROSS", archetype: "boss_railyard", offsetX: 10.6, z: 0 },
+          { name: "RAIL GUARD", archetype: "punk", offsetX: 12.2, z: -1.25 },
+          { name: "YARD ENFORCER", archetype: "striker", offsetX: -8.4, z: 1.15 }
+        ]
+      }
+    ],
+    crates: [
+      { id: "ry_crate_1", x: 9.2, z: -1.45, dropWeapon: "pipe" },
+      { id: "ry_crate_2", x: 24.8, z: 1.25, dropWeapon: "knife" },
+      { id: "ry_crate_3", x: 31.5, z: -1.35, dropWeapon: "pipe" },
+      { id: "ry_crate_4", x: 43, z: 1.25, dropWeapon: "knife" }
+    ]
+  }
+};
+class CareerMode {
+  root;
+  missionDef;
+  missionId;
+  player;
+  playerZ = 0;
+  score = 0;
+  enemiesDefeated = 0;
+  status = "playing";
+  currentWaveIdx = 0;
+  waveActive = false;
+  waveClearedCount = 0;
+  scrollMinX = 0;
+  scrollMaxX = 19;
+  cameraX = 4;
+  goPrompt = false;
+  weapon = null;
+  backupCharges = 1;
+  backupActiveTimer = 0;
+  enemies = [];
+  crates = [];
+  pickups = [];
+  officers = [];
+  tracers = [];
+  config;
+  audio;
+  vfx;
+  onEnd;
+  envGroup;
+  entityGroup;
+  weaponVisualMesh = null;
+  builtWeaponType = null;
+  policeStrobeMesh = null;
+  policeStrobeTime = 0;
+  playerAttackHitIds = /* @__PURE__ */ new Set();
+  playerInvulnTimer = 0;
+  endTriggered = false;
+  static ENEMY_ART_PATHS = {
+    punk: "/assets/enemies/punk.png",
+    striker: "/assets/enemies/striker.png",
+    bruiser: "/assets/enemies/bruiser.png",
+    boss: "/assets/enemies/boss.png",
+    boss_railyard: "/assets/enemies/boss_railyard.png"
+  };
+  static textureCache = /* @__PURE__ */ new Map();
+  static externalEnemyTextures = /* @__PURE__ */ new Map();
+  // In-memory fallback when localStorage is unavailable (e.g. headless Node tests)
+  static memoryProgress = {
+    version: 1,
+    mission1Cleared: false,
+    mission2Unlocked: false,
+    mission2Cleared: false
+  };
+  static loadProgress(rawOverride) {
+    const defaultData = {
+      version: 1,
+      mission1Cleared: false,
+      mission2Unlocked: false,
+      mission2Cleared: false
+    };
+    try {
+      let raw = null;
+      if (rawOverride !== void 0) {
+        raw = rawOverride;
+      } else if (typeof window !== "undefined" && window.localStorage) {
+        raw = window.localStorage.getItem(CAREER_PROGRESS_STORAGE_KEY);
+      } else {
+        return { ...this.memoryProgress };
+      }
+      if (!raw || typeof raw !== "string") {
+        return defaultData;
+      }
+      const trimmed = raw.trim();
+      if (trimmed === "true" || trimmed === "1" || trimmed === "mission_2") {
+        return { version: 1, mission1Cleared: true, mission2Unlocked: true, mission2Cleared: false };
+      }
+      const parsed = JSON.parse(trimmed);
+      if (!parsed || typeof parsed !== "object") {
+        return defaultData;
+      }
+      const m1Cleared = Boolean(
+        parsed.mission1Cleared || parsed.mission2Unlocked || parsed.m1Cleared || Array.isArray(parsed.clearedMissions) && parsed.clearedMissions.includes("mission_1") || Array.isArray(parsed.unlockedMissions) && parsed.unlockedMissions.includes("mission_2")
+      );
+      const m2Cleared = Boolean(
+        parsed.mission2Cleared || parsed.m2Cleared || Array.isArray(parsed.clearedMissions) && parsed.clearedMissions.includes("mission_2")
+      );
+      return {
+        version: 1,
+        mission1Cleared: m1Cleared,
+        mission2Unlocked: m1Cleared || Boolean(parsed.mission2Unlocked),
+        mission2Cleared: m2Cleared
+      };
+    } catch {
+      return defaultData;
+    }
+  }
+  static saveProgress(progress) {
+    const current = this.loadProgress();
+    const updated = {
+      version: 1,
+      mission1Cleared: current.mission1Cleared || Boolean(progress.mission1Cleared),
+      mission2Unlocked: current.mission2Unlocked || current.mission1Cleared || Boolean(progress.mission1Cleared) || Boolean(progress.mission2Unlocked),
+      mission2Cleared: current.mission2Cleared || Boolean(progress.mission2Cleared)
+    };
+    this.memoryProgress = { ...updated };
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.setItem(CAREER_PROGRESS_STORAGE_KEY, JSON.stringify(updated));
+      }
+    } catch {
+    }
+    return updated;
+  }
+  static resetProgress() {
+    const fresh = {
+      version: 1,
+      mission1Cleared: false,
+      mission2Unlocked: false,
+      mission2Cleared: false
+    };
+    this.memoryProgress = { ...fresh };
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        window.localStorage.removeItem(CAREER_PROGRESS_STORAGE_KEY);
+      }
+    } catch {
+    }
+    return fresh;
+  }
+  static isMissionUnlocked(missionId) {
+    if (missionId === "mission_1") return true;
+    return this.loadProgress().mission2Unlocked;
+  }
+  constructor(config, audio, vfx, onEnd, missionId = "mission_1") {
+    this.config = config;
+    this.audio = audio;
+    this.vfx = vfx;
+    this.onEnd = onEnd;
+    this.missionId = CAREER_MISSIONS[missionId] ? missionId : "mission_1";
+    this.missionDef = CAREER_MISSIONS[this.missionId];
+    this.root = new THREE.Group();
+    this.root.name = "career_mode_root";
+    this.envGroup = new THREE.Group();
+    this.envGroup.name = "career_street_env";
+    this.root.add(this.envGroup);
+    this.entityGroup = new THREE.Group();
+    this.entityGroup.name = "career_entities";
+    this.root.add(this.entityGroup);
+    this.buildEnvironment();
+    this.preloadEnemyArtworks();
+    this.player = new Fighter(1, this.config);
+    this.entityGroup.add(this.player.root);
+    this.attachPlayerWeaponVisual();
+    this.resetMission();
+  }
+  resetMission() {
+    for (const e of this.enemies) {
+      e.punk3d?.dispose();
+      this.entityGroup.remove(e.mesh);
+    }
+    for (const c of this.crates) this.entityGroup.remove(c.mesh);
+    for (const p of this.pickups) this.entityGroup.remove(p.mesh);
+    for (const o of this.officers) this.entityGroup.remove(o.mesh);
+    for (const t of this.tracers) this.entityGroup.remove(t.mesh);
+    this.enemies = [];
+    this.crates = [];
+    this.pickups = [];
+    this.officers = [];
+    this.tracers = [];
+    this.score = 0;
+    this.enemiesDefeated = 0;
+    this.status = "playing";
+    this.endTriggered = false;
+    this.currentWaveIdx = 0;
+    this.waveActive = false;
+    this.waveClearedCount = 0;
+    this.scrollMinX = 0;
+    this.scrollMaxX = this.missionDef.waves[0].lockMaxX;
+    this.cameraX = 4.5;
+    this.goPrompt = true;
+    this.weapon = null;
+    this.backupCharges = 1;
+    this.backupActiveTimer = 0;
+    this.playerInvulnTimer = 0;
+    this.playerAttackHitIds.clear();
+    this.player.resetForRound(3.5, 1);
+    this.playerZ = 0;
+    this.player.position.set(3.5, 0, 0);
+    this.player.root.position.set(3.5, 0, 0);
+    this.updatePlayerWeaponVisual();
+    if (this.policeStrobeMesh) {
+      this.policeStrobeMesh.visible = false;
+    }
+    for (const def of this.missionDef.crates) {
+      const mesh = this.createCrateMesh();
+      mesh.position.set(def.x, 0, def.z);
+      this.entityGroup.add(mesh);
+      this.crates.push({
+        id: def.id,
+        x: def.x,
+        z: def.z,
+        halfX: CAREER_CRATE_HALF_X,
+        halfZ: CAREER_CRATE_HALF_Z,
+        height: CAREER_CRATE_HEIGHT,
+        hp: 1,
+        broken: false,
+        dropWeapon: def.dropWeapon,
+        mesh
+      });
+    }
+  }
+  dispose() {
+    this.resetMission();
+    this.root.clear();
+  }
+  update(dt, actions) {
+    if (this.status !== "playing") {
+      this.player.anim.update(dt);
+      return;
+    }
+    if (this.playerInvulnTimer > 0) {
+      this.playerInvulnTimer = Math.max(0, this.playerInvulnTimer - dt);
+    }
+    this.updatePlayer(dt, actions);
+    this.updateWaves();
+    this.updatePlayerAttacks();
+    if (actions.backupTriggered) {
+      this.triggerPoliceBackup();
+    }
+    this.updatePoliceBackup(dt);
+    this.updatePickups(dt);
+    this.updateTracers(dt);
+    this.updateEnemies(dt);
+    this.resolveSoftOverlap();
+    const targetCamX = Math.max(this.scrollMinX + 4.5, Math.min(this.scrollMaxX - 4.5, this.player.position.x + 1.2));
+    this.cameraX += (targetCamX - this.cameraX) * Math.min(1, dt * 6);
+    if (this.player.health <= 0 && !this.endTriggered) {
+      this.status = "defeat";
+      this.player.isKnockedOut = true;
+      this.player.anim.play("ko", true);
+      this.endTriggered = true;
+      this.audio.playKO();
+      this.onEnd?.("defeat", this.getHUDState());
+    } else if (this.waveClearedCount >= this.missionDef.waves.length && !this.endTriggered) {
+      this.status = "victory";
+      this.player.triggerVictory();
+      this.endTriggered = true;
+      if (this.missionId === "mission_1") {
+        CareerMode.saveProgress({ mission1Cleared: true, mission2Unlocked: true });
+      } else if (this.missionId === "mission_2") {
+        CareerMode.saveProgress({ mission1Cleared: true, mission2Unlocked: true, mission2Cleared: true });
+      }
+      this.audio.playVictory();
+      this.onEnd?.("victory", this.getHUDState());
+    }
+  }
+  updatePlayer(dt, actions) {
+    const p = this.player;
+    const prevAttacking = p.isAttacking;
+    const prevX = p.position.x;
+    const prevZ = this.playerZ;
+    if (!p.isAttacking) {
+      this.playerAttackHitIds.clear();
+    }
+    if (actions.punchTriggered && !p.isHitStunned && !p.isKnockedOut && !p.isAttacking) {
+      if (this.tryPickupWeaponNearPlayer()) ; else {
+        p.punchLight();
+        this.audio.playMenuHover();
+      }
+    } else if (actions.kickTriggered && !p.isHitStunned && !p.isKnockedOut && !p.isAttacking) {
+      p.kickLight();
+      this.audio.playMenuHover();
+    }
+    if (actions.jumpTriggered && p.isGrounded && !p.isHitStunned && !p.isKnockedOut && !p.isAttacking) {
+      p.jump();
+      this.audio.playJump();
+    }
+    let dx = 0;
+    let dz = 0;
+    if (actions.moveLeft) dx -= 1;
+    if (actions.moveRight) dx += 1;
+    if (actions.moveUp) dz -= 1;
+    if (actions.moveDown) dz += 1;
+    let actualVz = 0;
+    const canMove = !p.isHitStunned && !p.isKnockedOut && !p.isVictorious && (!p.isAttacking || !p.isGrounded);
+    if (canMove && (dx !== 0 || dz !== 0)) {
+      const len = Math.hypot(dx, dz);
+      const nx = dx / len;
+      const nz = dz / len;
+      const speedX = p.config.stats.moveSpeed * 0.92;
+      const speedZ = p.config.stats.moveSpeed * 0.58;
+      p.velocity.x = nx * speedX;
+      actualVz = nz * speedZ;
+      this.playerZ = Math.max(CAREER_FLOOR_MIN_Z, Math.min(CAREER_FLOOR_MAX_Z, this.playerZ + actualVz * dt));
+      if (dx !== 0) {
+        const newFacing = dx > 0 ? 1 : -1;
+        if (p.facing !== newFacing) {
+          p.facing = newFacing;
+          const avatarGroup = p.root.getObjectByName("aynur_avatar_group");
+          const rigGroup = avatarGroup?.getObjectByName("aynur_rig_group");
+          if (avatarGroup && rigGroup) {
+            p.root.rotation.y = 0;
+            p.anim.triggerVisualTurn(p.facing);
+          } else {
+            p.updateFacing();
+          }
+        }
+      }
+      if (p.isGrounded && !p.isAttacking) {
+        p.anim.play("walk_forward");
+      }
+    } else if (p.isGrounded && !p.isAttacking && !p.isHitStunned && !p.isKnockedOut) {
+      p.stopMoving();
+    }
+    p.update(dt, this.missionDef.streetLength, { vz: actualVz, mode: "career" });
+    const minX = this.scrollMinX + 0.65;
+    const maxX = this.scrollMaxX - 0.65;
+    p.position.x = Math.max(minX, Math.min(maxX, p.position.x));
+    this.resolvePlayerCrateCollisions(prevX, prevZ, minX, maxX);
+    p.position.z = this.playerZ;
+    p.root.position.set(p.position.x, p.position.y, this.playerZ);
+    if (!this.weapon) {
+      this.tryPickupWeaponNearPlayer(0.75);
+    }
+    if (prevAttacking && !p.isAttacking) {
+      this.playerAttackHitIds.clear();
+    }
+    this.updatePlayerWeaponVisual();
+  }
+  resolvePlayerCrateCollisions(prevX, prevZ, minX, maxX) {
+    const p = this.player;
+    const res = this.resolveEntityCrateCollisions(
+      prevX,
+      prevZ,
+      p.position.x,
+      this.playerZ,
+      p.position.y,
+      p.hurtboxRadius,
+      CAREER_FIGHTER_CRATE_DEPTH_RADIUS,
+      minX,
+      maxX
+    );
+    p.position.x = res.x;
+    this.playerZ = res.z;
+    if (res.blockedX) {
+      p.velocity.x = 0;
+    }
+  }
+  resolveEnemyCrateCollisions(e, prevX, prevZ) {
+    const minX = this.scrollMinX + 0.6;
+    const maxX = this.scrollMaxX - 0.6;
+    const res = this.resolveEntityCrateCollisions(
+      prevX,
+      prevZ,
+      e.x,
+      e.z,
+      e.y,
+      e.radiusX,
+      e.radiusZ,
+      minX,
+      maxX
+    );
+    e.x = res.x;
+    e.z = res.z;
+    if (res.blockedX) {
+      e.vx = 0;
+    }
+    return { blockedX: res.blockedX, blockedZ: res.blockedZ };
+  }
+  resolveEntityCrateCollisions(prevX, prevZ, targetX, targetZ, posY, radiusX, radiusZ, minX, maxX) {
+    let curX = Math.max(minX, Math.min(maxX, targetX));
+    let curZ = Math.max(CAREER_FLOOR_MIN_Z, Math.min(CAREER_FLOOR_MAX_Z, targetZ));
+    let blockedX = false;
+    let blockedZ = false;
+    const eps = 1e-5;
+    for (const crate of this.crates) {
+      if (crate.broken) continue;
+      if (posY >= crate.height - 0.02) continue;
+      const extX = crate.halfX + radiusX;
+      const extZ = crate.halfZ + radiusZ;
+      const leftX = crate.x - extX;
+      const rightX = crate.x + extX;
+      const backZ = crate.z - extZ;
+      const frontZ = crate.z + extZ;
+      const prevInsideX = prevX > leftX + eps && prevX < rightX - eps;
+      const prevInsideZ = prevZ > backZ + eps && prevZ < frontZ - eps;
+      if (prevInsideX && prevInsideZ) {
+        const candidates = [];
+        if (leftX >= minX) {
+          candidates.push({ x: leftX, z: curZ, dist: Math.abs(curX - leftX), isX: true });
+        }
+        if (rightX <= maxX) {
+          candidates.push({ x: rightX, z: curZ, dist: Math.abs(curX - rightX), isX: true });
+        }
+        if (backZ >= CAREER_FLOOR_MIN_Z) {
+          candidates.push({ x: curX, z: backZ, dist: Math.abs(curZ - backZ), isX: false });
+        }
+        if (frontZ <= CAREER_FLOOR_MAX_Z) {
+          candidates.push({ x: curX, z: frontZ, dist: Math.abs(curZ - frontZ), isX: false });
+        }
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => a.dist - b.dist);
+          curX = candidates[0].x;
+          curZ = candidates[0].z;
+          if (candidates[0].isX) blockedX = true;
+          else blockedZ = true;
+        }
+        continue;
+      }
+      if (prevInsideZ && !prevInsideX) {
+        if (prevX <= leftX + eps && curX > leftX) {
+          curX = leftX;
+          blockedX = true;
+        } else if (prevX >= rightX - eps && curX < rightX) {
+          curX = rightX;
+          blockedX = true;
+        }
+      } else if (prevInsideX && !prevInsideZ) {
+        if (prevZ <= backZ + eps && curZ > backZ) {
+          curZ = backZ;
+          blockedZ = true;
+        } else if (prevZ >= frontZ - eps && curZ < frontZ) {
+          curZ = frontZ;
+          blockedZ = true;
+        }
+      } else {
+        const segDx = curX - prevX;
+        const segDz = curZ - prevZ;
+        let tEntryX = -Infinity;
+        let tExitX = Infinity;
+        let tEntryZ = -Infinity;
+        let tExitZ = Infinity;
+        let hitPossible = true;
+        if (Math.abs(segDx) < 1e-8) {
+          if (prevX <= leftX + eps || prevX >= rightX - eps) hitPossible = false;
+        } else {
+          const tx1 = (leftX - prevX) / segDx;
+          const tx2 = (rightX - prevX) / segDx;
+          tEntryX = Math.min(tx1, tx2);
+          tExitX = Math.max(tx1, tx2);
+        }
+        if (Math.abs(segDz) < 1e-8) {
+          if (prevZ <= backZ + eps || prevZ >= frontZ - eps) hitPossible = false;
+        } else {
+          const tz1 = (backZ - prevZ) / segDz;
+          const tz2 = (frontZ - prevZ) / segDz;
+          tEntryZ = Math.min(tz1, tz2);
+          tExitZ = Math.max(tz1, tz2);
+        }
+        if (hitPossible) {
+          const tEntry = Math.max(tEntryX, tEntryZ);
+          const tExit = Math.min(tExitX, tExitZ);
+          if (tEntry < tExit - eps && tEntry < 1 - eps && tExit > eps) {
+            if (tEntryX >= tEntryZ) {
+              curX = prevX <= crate.x ? leftX : rightX;
+              blockedX = true;
+            } else {
+              curZ = prevZ <= crate.z ? backZ : frontZ;
+              blockedZ = true;
+            }
+          }
+        }
+      }
+      if (curX > leftX + eps && curX < rightX - eps && curZ > backZ + eps && curZ < frontZ - eps) {
+        const penLeft = Math.abs(curX - leftX);
+        const penRight = Math.abs(rightX - curX);
+        const penBack = Math.abs(curZ - backZ);
+        const penFront = Math.abs(frontZ - curZ);
+        const minPen = Math.min(penLeft, penRight, penBack, penFront);
+        if (minPen === penLeft && leftX >= minX) {
+          curX = leftX;
+          blockedX = true;
+        } else if (minPen === penRight && rightX <= maxX) {
+          curX = rightX;
+          blockedX = true;
+        } else if (minPen === penBack && backZ >= CAREER_FLOOR_MIN_Z) {
+          curZ = backZ;
+          blockedZ = true;
+        } else if (frontZ <= CAREER_FLOOR_MAX_Z) {
+          curZ = frontZ;
+          blockedZ = true;
+        }
+      }
+    }
+    return {
+      x: Math.max(minX, Math.min(maxX, curX)),
+      z: Math.max(CAREER_FLOOR_MIN_Z, Math.min(CAREER_FLOOR_MAX_Z, curZ)),
+      blockedX,
+      blockedZ
+    };
+  }
+  static segmentIntersectsAABB(x1, z1, x2, z2, minX, maxX, minZ, maxZ) {
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    let tMin = 0;
+    let tMax = 1;
+    if (Math.abs(dx) < 1e-8) {
+      if (x1 <= minX || x1 >= maxX) return false;
+    } else {
+      const tx1 = (minX - x1) / dx;
+      const tx2 = (maxX - x1) / dx;
+      tMin = Math.max(tMin, Math.min(tx1, tx2));
+      tMax = Math.min(tMax, Math.max(tx1, tx2));
+      if (tMin >= tMax) return false;
+    }
+    if (Math.abs(dz) < 1e-8) {
+      if (z1 <= minZ || z1 >= maxZ) return false;
+    } else {
+      const tz1 = (minZ - z1) / dz;
+      const tz2 = (maxZ - z1) / dz;
+      tMin = Math.max(tMin, Math.min(tz1, tz2));
+      tMax = Math.min(tMax, Math.max(tz1, tz2));
+      if (tMin >= tMax) return false;
+    }
+    return tMax > 1e-5 && tMin < 1 - 1e-5;
+  }
+  isCrateBetweenEnemyAndPlayer(e) {
+    const px = this.player.position.x;
+    const pz = this.playerZ;
+    for (const crate of this.crates) {
+      if (crate.broken) continue;
+      if (this.player.position.y >= crate.height - 0.02) continue;
+      if (e.x <= crate.x - crate.halfX && px <= crate.x - crate.halfX) continue;
+      if (e.x >= crate.x + crate.halfX && px >= crate.x + crate.halfX) continue;
+      if (e.z <= crate.z - crate.halfZ && pz <= crate.z - crate.halfZ) continue;
+      if (e.z >= crate.z + crate.halfZ && pz >= crate.z + crate.halfZ) continue;
+      const padX = crate.halfX + Math.min(e.radiusX, this.player.hurtboxRadius) * 0.55;
+      const padZ = crate.halfZ + Math.min(e.radiusZ, CAREER_FIGHTER_CRATE_DEPTH_RADIUS) * 0.65;
+      if (CareerMode.segmentIntersectsAABB(
+        e.x,
+        e.z,
+        px,
+        pz,
+        crate.x - padX,
+        crate.x + padX,
+        crate.z - padZ,
+        crate.z + padZ
+      )) {
+        return true;
+      }
+    }
+    return false;
+  }
+  clampEnemyVisualOffsetX(e, offsetX) {
+    if (Math.abs(offsetX) < 1e-4) return 0;
+    let clampedWorldX = e.x + offsetX;
+    for (const crate of this.crates) {
+      if (crate.broken) continue;
+      const extX = crate.halfX + e.radiusX;
+      const extZ = crate.halfZ + e.radiusZ;
+      if (Math.abs(e.z - crate.z) < extZ) {
+        if (e.x <= crate.x - extX + 1e-3 && clampedWorldX > crate.x - extX) {
+          clampedWorldX = crate.x - extX;
+        } else if (e.x >= crate.x + extX - 1e-3 && clampedWorldX < crate.x + extX) {
+          clampedWorldX = crate.x + extX;
+        }
+      }
+    }
+    return clampedWorldX - e.x;
+  }
+  computeEnemyChaseTarget(e) {
+    const px = this.player.position.x;
+    const pz = this.playerZ;
+    const dirToPlayerX = px >= e.x ? 1 : -1;
+    let goalX = px - dirToPlayerX * (e.attackRange * 0.85);
+    const goalZ = pz;
+    for (const crate of this.crates) {
+      if (crate.broken) continue;
+      const extX2 = crate.halfX + e.radiusX;
+      const extZ2 = crate.halfZ + e.radiusZ;
+      const goalInZ = Math.abs(goalZ - crate.z) < extZ2 + 0.04;
+      const goalInX = Math.abs(goalX - crate.x) < extX2 + 0.04;
+      const crateBetweenGoalAndPlayerX = goalInZ && (px <= crate.x - crate.halfX && goalX > crate.x - extX2 - 0.04 || px >= crate.x + crate.halfX && goalX < crate.x + extX2 + 0.04);
+      if (goalInX && goalInZ || crateBetweenGoalAndPlayerX) {
+        if (px < crate.x) {
+          goalX = crate.x - extX2 - 0.08;
+        } else {
+          goalX = crate.x + extX2 + 0.08;
+        }
+      }
+    }
+    goalX = Math.max(this.scrollMinX + 0.6, Math.min(this.scrollMaxX - 0.6, goalX));
+    let blockingCrate = null;
+    let minCrateDist = Infinity;
+    for (const crate of this.crates) {
+      if (crate.broken) continue;
+      const extX2 = crate.halfX + e.radiusX;
+      const extZ2 = crate.halfZ + e.radiusZ;
+      const intersectsGoal = CareerMode.segmentIntersectsAABB(
+        e.x,
+        e.z,
+        goalX,
+        goalZ,
+        crate.x - extX2 - 0.02,
+        crate.x + extX2 + 0.02,
+        crate.z - extZ2 - 0.02,
+        crate.z + extZ2 + 0.02
+      );
+      const intersectsPlayer = CareerMode.segmentIntersectsAABB(
+        e.x,
+        e.z,
+        px,
+        pz,
+        crate.x - extX2 - 0.02,
+        crate.x + extX2 + 0.02,
+        crate.z - extZ2 - 0.02,
+        crate.z + extZ2 + 0.02
+      );
+      const passingCrateX = e.detourCrateId === crate.id && Math.abs(e.x - crate.x) < extX2 + 0.06 && (px < crate.x && e.x > crate.x - extX2 - 0.02 || px >= crate.x && e.x < crate.x + extX2 + 0.02);
+      if (intersectsGoal || intersectsPlayer || passingCrateX) {
+        const d = Math.hypot(crate.x - e.x, crate.z - e.z);
+        if (d < minCrateDist) {
+          minCrateDist = d;
+          blockingCrate = crate;
+        }
+      }
+    }
+    if (!blockingCrate) {
+      e.detourCrateId = null;
+      e.detourDirZ = 0;
+      return { targetX: goalX, targetZ: goalZ, isDetouring: false };
+    }
+    const c = blockingCrate;
+    const extX = c.halfX + e.radiusX;
+    const extZ = c.halfZ + e.radiusZ;
+    const enemyInCrateXSpan = Math.abs(e.x - c.x) < extX + 0.03;
+    const enemyOutsideCrateZ = Math.abs(e.z - c.z) >= extZ - 0.01;
+    const oppositeSidesZ = (e.z - c.z) * (pz - c.z) < 0;
+    if (enemyInCrateXSpan && enemyOutsideCrateZ && oppositeSidesZ) {
+      const leftClearX = c.x - extX - 0.08;
+      const rightClearX = c.x + extX + 0.08;
+      const canGoLeft = leftClearX >= this.scrollMinX + 0.6;
+      const canGoRight = rightClearX <= this.scrollMaxX - 0.6;
+      const costLeft = canGoLeft ? Math.abs(e.x - leftClearX) + 0.6 * Math.abs(px - leftClearX) : 999;
+      const costRight = canGoRight ? Math.abs(e.x - rightClearX) + 0.6 * Math.abs(px - rightClearX) : 999;
+      const detourX = costLeft <= costRight ? leftClearX : rightClearX;
+      const safeZ = e.z < c.z ? Math.min(e.z, c.z - extZ - 0.04) : Math.max(e.z, c.z + extZ + 0.04);
+      return { targetX: detourX, targetZ: safeZ, isDetouring: true };
+    }
+    const backGapZ = Math.max(CAREER_FLOOR_MIN_Z + 0.03, c.z - extZ - 0.08);
+    const frontGapZ = Math.min(CAREER_FLOOR_MAX_Z - 0.03, c.z + extZ + 0.08);
+    const backAvailable = c.z - extZ - 0.01 >= CAREER_FLOOR_MIN_Z;
+    const frontAvailable = c.z + extZ + 0.01 <= CAREER_FLOOR_MAX_Z;
+    if (e.detourCrateId !== c.id || e.detourDirZ === 0) {
+      const backCost = backAvailable ? Math.abs(e.z - backGapZ) + 0.7 * Math.abs(pz - backGapZ) - (c.z > 0 ? 0.16 : 0) : 999;
+      const frontCost = frontAvailable ? Math.abs(e.z - frontGapZ) + 0.7 * Math.abs(pz - frontGapZ) - (c.z < 0 ? 0.16 : 0) : 999;
+      e.detourCrateId = c.id;
+      e.detourDirZ = backCost <= frontCost ? -1 : 1;
+    }
+    const detourZ = e.detourDirZ < 0 ? backGapZ : frontGapZ;
+    const clearedZ = e.detourDirZ < 0 ? e.z <= c.z - extZ - 0.025 : e.z >= c.z + extZ + 0.025;
+    if (!clearedZ) {
+      const cornerX = e.x >= c.x ? Math.max(goalX, c.x + extX + 0.03) : Math.min(goalX, c.x - extX - 0.03);
+      return { targetX: cornerX, targetZ: detourZ, isDetouring: true };
+    }
+    const safeGapZ = e.detourDirZ < 0 ? Math.min(goalZ, detourZ) : Math.max(goalZ, detourZ);
+    return { targetX: goalX, targetZ: safeGapZ, isDetouring: true };
+  }
+  tryPickupWeaponNearPlayer(maxDist = 1.25) {
+    for (const pickup of this.pickups) {
+      if (pickup.collected) continue;
+      const dx = Math.abs(this.player.position.x - pickup.x);
+      const dz = Math.abs(this.playerZ - pickup.z);
+      if (dx <= maxDist && dz <= CAREER_DEPTH_TOLERANCE) {
+        pickup.collected = true;
+        pickup.mesh.visible = false;
+        this.weapon = {
+          type: pickup.type,
+          usesLeft: pickup.uses,
+          maxUses: pickup.uses
+        };
+        this.score += 50;
+        this.audio.playMenuSelect();
+        this.updatePlayerWeaponVisual();
+        return true;
+      }
+    }
+    return false;
+  }
+  updateWaves() {
+    const waves = this.missionDef.waves;
+    if (this.waveClearedCount >= waves.length) return;
+    const wave = waves[this.currentWaveIdx];
+    if (!wave) return;
+    if (!this.waveActive) {
+      if (this.player.position.x >= wave.triggerX) {
+        this.spawnWave(wave);
+      }
+    } else {
+      const aliveCount = this.enemies.filter((e) => !e.isKO).length;
+      if (aliveCount === 0) {
+        this.waveActive = false;
+        this.waveClearedCount++;
+        this.score += wave.isBoss ? 1e3 : 250;
+        this.currentWaveIdx++;
+        if (this.currentWaveIdx < waves.length) {
+          this.scrollMaxX = waves[this.currentWaveIdx].lockMaxX;
+          this.goPrompt = true;
+          this.audio.playComboComplete();
+        } else {
+          this.goPrompt = false;
+        }
+      }
+    }
+  }
+  spawnWave(wave) {
+    this.waveActive = true;
+    this.goPrompt = false;
+    this.scrollMinX = wave.lockMinX;
+    this.scrollMaxX = wave.lockMaxX;
+    for (let i = 0; i < wave.spawns.length; i++) {
+      const s = wave.spawns[i];
+      const spawnX = Math.max(wave.lockMinX + 0.8, Math.min(wave.lockMaxX - 0.8, wave.triggerX + s.offsetX));
+      const enemy = this.createEnemy(`${wave.id}_${i}_${s.name}`, s.name, s.archetype, spawnX, s.z);
+      this.resolveEnemyCrateCollisions(enemy, enemy.x, enemy.z);
+      enemy.mesh.position.set(enemy.x, enemy.y, enemy.z);
+      this.enemies.push(enemy);
+      this.entityGroup.add(enemy.mesh);
+    }
+  }
+  updatePlayerAttacks() {
+    const p = this.player;
+    if (!p.isAttacking || !p.currentAttack) return;
+    const atk = p.currentAttack;
+    if (p.attackTimer < atk.activeStart || p.attackTimer > atk.activeEnd) return;
+    const isPunch = atk.type.startsWith("punch");
+    const usingWeapon = isPunch && this.weapon !== null;
+    const range = usingWeapon ? this.weapon.type === "pipe" ? 2.35 : 1.95 : atk.range + 0.35;
+    const damage = usingWeapon ? this.weapon.type === "pipe" ? 22 : 20 : isPunch ? 12 : 16;
+    let weaponHitSomething = false;
+    for (const crate of this.crates) {
+      if (crate.broken || this.playerAttackHitIds.has(crate.id)) continue;
+      const dx = crate.x - p.position.x;
+      const dz = Math.abs(crate.z - this.playerZ);
+      const backMargin = crate.halfX + 0.25;
+      const maxHitDz = Math.max(
+        CAREER_DEPTH_TOLERANCE + 0.15,
+        crate.halfZ + CAREER_FIGHTER_CRATE_DEPTH_RADIUS + 0.22
+      );
+      const facingOk = p.facing === 1 && dx >= -backMargin && dx <= range || p.facing === -1 && dx <= backMargin && -dx <= range;
+      if (facingOk && dz <= maxHitDz) {
+        this.playerAttackHitIds.add(crate.id);
+        this.breakCrate(crate);
+        weaponHitSomething = true;
+      }
+    }
+    for (const enemy of this.enemies) {
+      if (enemy.isKO || this.playerAttackHitIds.has(enemy.id)) continue;
+      const dx = enemy.x - p.position.x;
+      const dz = Math.abs(enemy.z - this.playerZ);
+      const dy = Math.abs(enemy.y - p.position.y);
+      const facingOk = p.facing === 1 && dx > -0.35 && dx <= range || p.facing === -1 && dx < 0.35 && -dx <= range;
+      if (facingOk && dz <= CAREER_DEPTH_TOLERANCE && dy <= 1.65) {
+        this.playerAttackHitIds.add(enemy.id);
+        this.damageEnemy(enemy, damage, p.facing * (usingWeapon ? 4.2 : 2.8));
+        weaponHitSomething = true;
+      }
+    }
+    if (usingWeapon && weaponHitSomething && this.weapon) {
+      this.weapon.usesLeft = Math.max(0, this.weapon.usesLeft - 1);
+      if (this.weapon.usesLeft <= 0) {
+        this.weapon = null;
+      }
+      this.updatePlayerWeaponVisual();
+    }
+  }
+  breakCrate(crate) {
+    crate.broken = true;
+    crate.mesh.visible = false;
+    this.score += 100;
+    this.audio.playPunchImpact(true);
+    this.vfx.spawnHitSparks(new THREE.Vector3(crate.x, 0.7, crate.z), 14251782, 16);
+    const uses = crate.dropWeapon === "pipe" ? 5 : 4;
+    const pickupMesh = this.createPickupMesh(crate.dropWeapon);
+    pickupMesh.position.set(crate.x, 0.32, crate.z);
+    this.entityGroup.add(pickupMesh);
+    this.pickups.push({
+      id: `pickup_${crate.id}`,
+      type: crate.dropWeapon,
+      uses,
+      x: crate.x,
+      z: crate.z,
+      collected: false,
+      bobTime: 0,
+      mesh: pickupMesh
+    });
+  }
+  static isBossArchetype(archetype) {
+    return archetype === "boss" || archetype === "boss_railyard";
+  }
+  damageEnemy(enemy, damage, knockbackX) {
+    if (enemy.isKO) return;
+    const isBoss = CareerMode.isBossArchetype(enemy.archetype);
+    enemy.hp = Math.max(0, enemy.hp - damage);
+    enemy.vx = knockbackX;
+    enemy.hitStunTimer = isBoss ? 0.16 : 0.28;
+    enemy.hitFlashTimer = 0.14;
+    enemy.isAttacking = false;
+    enemy.attackWindup = 0;
+    enemy.attackRecoveryTimer = 0;
+    const windupRing = enemy.mesh.getObjectByName("boss_windup_ring");
+    if (windupRing) windupRing.visible = false;
+    this.score += 25;
+    this.audio.playPunchImpact(damage >= 16);
+    this.vfx.spawnHitSparks(new THREE.Vector3(enemy.x, 1.15, enemy.z), damage >= 20 ? 16729344 : 16770560, 12);
+    const hpRatio = Math.max(1e-3, enemy.hp / enemy.maxHp);
+    enemy.hpFillMesh.scale.x = hpRatio;
+    enemy.hpFillMesh.position.x = -(1 - hpRatio) * 0.45;
+    if (enemy.hp <= 0) {
+      enemy.isKO = true;
+      enemy.koTimer = enemy.punk3d ? 1.25 : 0.85;
+      enemy.punk3d?.playState("ko", true);
+      this.enemiesDefeated++;
+      this.score += enemy.scoreValue;
+      this.vfx.triggerScreenShake(isBoss ? 0.45 : 0.16);
+    } else {
+      enemy.punk3d?.playState("hit", true);
+    }
+  }
+  triggerPoliceBackup() {
+    if (this.status !== "playing") return false;
+    if (this.backupCharges <= 0 || this.backupActiveTimer > 0) return false;
+    this.backupCharges = 0;
+    this.backupActiveTimer = CAREER_BACKUP_DURATION;
+    this.policeStrobeTime = 0;
+    this.audio.playSpecialByCharacter("thunder_kick");
+    this.vfx.triggerScreenShake(0.22);
+    const offsets = [
+      [-1.8, -0.85],
+      [-2.4, 0.85]
+    ];
+    for (let i = 0; i < 2; i++) {
+      const ox = Math.max(this.scrollMinX + 0.8, Math.min(this.scrollMaxX - 0.8, this.player.position.x + offsets[i][0]));
+      const oz = Math.max(CAREER_FLOOR_MIN_Z + 0.2, Math.min(CAREER_FLOOR_MAX_Z - 0.2, this.playerZ + offsets[i][1]));
+      const { group, muzzle } = this.createOfficerMesh(i);
+      group.position.set(ox, 0, oz);
+      this.entityGroup.add(group);
+      this.officers.push({
+        id: i + 1,
+        x: ox,
+        z: oz,
+        facing: 1,
+        fireCooldown: 0.25 + i * 0.22,
+        muzzleTimer: 0,
+        mesh: group,
+        muzzleMesh: muzzle
+      });
+    }
+    if (this.policeStrobeMesh) {
+      this.policeStrobeMesh.visible = true;
+    }
+    return true;
+  }
+  updatePoliceBackup(dt) {
+    if (this.backupActiveTimer <= 0) return;
+    this.backupActiveTimer = Math.max(0, this.backupActiveTimer - dt);
+    this.policeStrobeTime += dt;
+    if (this.policeStrobeMesh) {
+      this.policeStrobeMesh.position.set(this.cameraX, 4.6, -2.5);
+      const mat = this.policeStrobeMesh.material;
+      mat.color.setHex(Math.floor(this.policeStrobeTime * 10) % 2 === 0 ? 2450411 : 15680580);
+    }
+    if (this.backupActiveTimer <= 0) {
+      for (const o of this.officers) {
+        this.entityGroup.remove(o.mesh);
+      }
+      this.officers = [];
+      if (this.policeStrobeMesh) {
+        this.policeStrobeMesh.visible = false;
+      }
+      return;
+    }
+    const livingEnemies = this.enemies.filter((e) => !e.isKO);
+    for (let idx = 0; idx < this.officers.length; idx++) {
+      const officer = this.officers[idx];
+      if (officer.muzzleTimer > 0) {
+        officer.muzzleTimer = Math.max(0, officer.muzzleTimer - dt);
+        officer.muzzleMesh.visible = officer.muzzleTimer > 0;
+      }
+      const desiredX = Math.max(this.scrollMinX + 0.9, Math.min(this.scrollMaxX - 0.9, this.player.position.x - (1.7 + idx * 0.7)));
+      const desiredZ = idx === 0 ? -0.9 : 0.9;
+      officer.x += (desiredX - officer.x) * Math.min(1, dt * 3.2);
+      officer.z += (desiredZ - officer.z) * Math.min(1, dt * 3.2);
+      let nearest = null;
+      let nearestDist = 11.5;
+      for (const enemy of livingEnemies) {
+        const d = Math.hypot(enemy.x - officer.x, enemy.z - officer.z);
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearest = enemy;
+        }
+      }
+      if (nearest) {
+        officer.facing = nearest.x >= officer.x ? 1 : -1;
+        officer.fireCooldown -= dt;
+        if (officer.fireCooldown <= 0) {
+          officer.fireCooldown = 0.62;
+          officer.muzzleTimer = 0.08;
+          officer.muzzleMesh.visible = true;
+          this.spawnBulletTracer(officer.x + officer.facing * 0.45, 1.25, officer.z, nearest.x, 1.15, nearest.z);
+          this.damageEnemy(nearest, 11, officer.facing * 1.4);
+        }
+      } else {
+        officer.facing = this.player.facing;
+      }
+      officer.mesh.position.set(officer.x, 0, officer.z);
+      officer.mesh.scale.x = officer.facing;
+    }
+  }
+  spawnBulletTracer(x1, y1, z1, x2, y2, z2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dz = z2 - z1;
+    const len = Math.max(0.2, Math.hypot(dx, dy, dz));
+    const geo = new THREE.BoxGeometry(len, 0.05, 0.05);
+    const mat = new THREE.MeshBasicMaterial({ color: 16707722 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set((x1 + x2) * 0.5, (y1 + y2) * 0.5, (z1 + z2) * 0.5);
+    mesh.rotation.y = -Math.atan2(dz, dx);
+    this.entityGroup.add(mesh);
+    this.tracers.push({ mesh, life: 0.09 });
+  }
+  updateTracers(dt) {
+    for (let i = this.tracers.length - 1; i >= 0; i--) {
+      this.tracers[i].life -= dt;
+      if (this.tracers[i].life <= 0) {
+        this.entityGroup.remove(this.tracers[i].mesh);
+        this.tracers.splice(i, 1);
+      }
+    }
+  }
+  updatePickups(dt) {
+    for (const p of this.pickups) {
+      if (p.collected) continue;
+      p.bobTime += dt * 4.2;
+      p.mesh.position.y = 0.32 + Math.sin(p.bobTime) * 0.08;
+      p.mesh.rotation.y += dt * 1.8;
+    }
+  }
+  updateEnemies(dt) {
+    const p = this.player;
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      e.animTime += dt;
+      if (e.isKO) {
+        e.koTimer -= dt;
+        if (e.punk3d) {
+          e.punk3d.setHitFlash(false);
+          e.punk3d.update(dt, 0, 0, e.facing);
+        } else {
+          e.mesh.rotation.z = e.facing * Math.min(1.45, (0.85 - e.koTimer) * 4);
+          e.mesh.position.y = Math.max(-0.2, e.mesh.position.y - dt * 0.5);
+        }
+        if (e.koTimer <= 0) {
+          e.punk3d?.dispose();
+          this.entityGroup.remove(e.mesh);
+          this.enemies.splice(i, 1);
+        }
+        continue;
+      }
+      if (e.hitFlashTimer > 0) {
+        e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
+        if (e.punk3d) {
+          e.punk3d.setHitFlash(e.hitFlashTimer > 0);
+        } else {
+          const sprite = e.mesh.getObjectByName("enemy_sprite");
+          if (sprite) {
+            sprite.material.color.setHex(e.hitFlashTimer > 0 ? 16751001 : 16777215);
+          }
+        }
+      }
+      e.moveVx = 0;
+      e.moveVz = 0;
+      const prevX = e.x;
+      const prevZ = e.z;
+      let isChasing = false;
+      if (e.hitStunTimer > 0) {
+        e.hitStunTimer = Math.max(0, e.hitStunTimer - dt);
+        e.x += e.vx * dt;
+        e.vx *= 0.86;
+        e.punk3d?.playState("hit");
+      } else {
+        const dx = p.position.x - e.x;
+        const dz = this.playerZ - e.z;
+        e.facing = dx >= 0 ? 1 : -1;
+        const isBoss = CareerMode.isBossArchetype(e.archetype);
+        const sprite = e.mesh.getObjectByName("enemy_sprite");
+        const windupRing = e.mesh.getObjectByName("boss_windup_ring");
+        if (e.attackCooldown > 0) {
+          e.attackCooldown = Math.max(0, e.attackCooldown - dt);
+        }
+        if (e.attackRecoveryTimer > 0) {
+          e.attackRecoveryTimer = Math.max(0, e.attackRecoveryTimer - dt);
+        }
+        if (e.isAttacking) {
+          e.attackWindup -= dt;
+          e.punk3d?.playState("attack");
+          if (sprite && !e.punk3d) {
+            if (e.attackWindup >= 0.14) {
+              const windupP = Math.min(1, (e.attackWindupMax - e.attackWindup) / Math.max(0.05, e.attackWindupMax - 0.14));
+              sprite.position.x = this.clampEnemyVisualOffsetX(e, -e.facing * (isBoss ? 0.22 : 0.1) * windupP);
+              sprite.rotation.z = e.facing * (isBoss ? 0.11 : 0.04) * windupP;
+              if (e.hitFlashTimer <= 0 && isBoss) {
+                sprite.material.color.setHex(16765286);
+              }
+              if (windupRing) {
+                windupRing.visible = true;
+                const s = 0.75 + windupP * 0.45;
+                windupRing.scale.set(s, s, 1);
+              }
+            } else {
+              sprite.position.x = this.clampEnemyVisualOffsetX(e, e.facing * (isBoss ? 0.36 : 0.24));
+              sprite.rotation.z = -e.facing * (isBoss ? 0.12 : 0.05);
+              if (e.hitFlashTimer <= 0) {
+                sprite.material.color.setHex(16777215);
+              }
+              if (windupRing) windupRing.visible = false;
+            }
+          }
+          if (e.attackWindup <= 0.14 && !e.hasHitPlayerThisSwing) {
+            e.hasHitPlayerThisSwing = true;
+            const hitDx = Math.abs(p.position.x - e.x);
+            const hitDz = Math.abs(this.playerZ - e.z);
+            const hitDy = Math.abs(p.position.y - e.y);
+            if (hitDx <= e.attackRange + 0.25 && hitDz <= CAREER_DEPTH_TOLERANCE && hitDy <= 1.2 && this.playerInvulnTimer <= 0 && !this.isCrateBetweenEnemyAndPlayer(e)) {
+              p.takeDamage(e.damage, e.facing, isBoss ? 4.4 : 2.5, "mid");
+              this.playerInvulnTimer = 0.45;
+              this.audio.playPunchImpact(isBoss);
+              this.vfx.spawnHitSparks(new THREE.Vector3(p.position.x, 1.15, this.playerZ), e.archetype === "boss_railyard" ? 16096779 : 15680580, 14);
+              this.vfx.triggerScreenShake(isBoss ? 0.32 : 0.15);
+            }
+          }
+          if (e.attackWindup <= 0) {
+            e.isAttacking = false;
+            e.attackRecoveryTimer = e.archetype === "boss_railyard" ? 0.36 : isBoss ? 0.26 : 0.15;
+            if (sprite) {
+              sprite.position.x = 0;
+              sprite.rotation.z = 0;
+              if (e.hitFlashTimer <= 0) {
+                sprite.material.color.setHex(16777215);
+              }
+            }
+            if (windupRing) windupRing.visible = false;
+            e.punk3d?.playState("idle");
+          }
+        } else if (e.attackRecoveryTimer > 0) {
+          if (sprite && !e.punk3d) {
+            const recP = e.attackRecoveryTimer / (e.archetype === "boss_railyard" ? 0.36 : 0.26);
+            sprite.position.x = this.clampEnemyVisualOffsetX(e, e.facing * 0.1 * recP);
+            sprite.rotation.z = -e.facing * 0.05 * recP;
+          }
+          if (windupRing) windupRing.visible = false;
+          e.punk3d?.playState("idle");
+        } else {
+          if (sprite && !e.punk3d) {
+            sprite.position.x = 0;
+            sprite.rotation.z = 0;
+          }
+          if (windupRing) windupRing.visible = false;
+          const absDx = Math.abs(dx);
+          const absDz = Math.abs(dz);
+          const crateSeparating = this.isCrateBetweenEnemyAndPlayer(e);
+          if (absDx <= e.attackRange && absDz <= CAREER_DEPTH_TOLERANCE * 0.72 && e.attackCooldown <= 0 && !crateSeparating) {
+            e.isAttacking = true;
+            const windupDur = e.archetype === "boss_railyard" ? 0.48 : isBoss ? 0.42 : 0.34;
+            e.attackWindup = windupDur;
+            e.attackWindupMax = windupDur;
+            e.attackCooldown = e.archetype === "boss_railyard" ? 1.25 : isBoss ? 1.15 : 1.35;
+            e.hasHitPlayerThisSwing = false;
+            if (windupRing) {
+              windupRing.visible = true;
+              windupRing.scale.set(0.75, 0.75, 1);
+            }
+            e.punk3d?.playState("attack", true);
+          } else {
+            isChasing = true;
+            const chaseTarget = this.computeEnemyChaseTarget(e);
+            const moveDx = chaseTarget.targetX - e.x;
+            const moveDz = chaseTarget.targetZ - e.z;
+            const dist = Math.hypot(moveDx, moveDz) || 1;
+            const zSpeedMult = chaseTarget.isDetouring ? 0.82 : 0.65;
+            e.moveVx = moveDx / dist * e.speed;
+            e.moveVz = moveDz / dist * (e.speed * zSpeedMult);
+            e.x += e.moveVx * dt;
+            e.z += e.moveVz * dt;
+          }
+        }
+      }
+      e.x = Math.max(this.scrollMinX + 0.6, Math.min(this.scrollMaxX - 0.6, e.x));
+      e.z = Math.max(CAREER_FLOOR_MIN_Z, Math.min(CAREER_FLOOR_MAX_Z, e.z));
+      this.resolveEnemyCrateCollisions(e, prevX, prevZ);
+      if (isChasing) {
+        if (dt > 1e-5) {
+          e.moveVx = (e.x - prevX) / dt;
+          e.moveVz = (e.z - prevZ) / dt;
+        }
+        const actualSpeed = Math.hypot(e.moveVx, e.moveVz);
+        e.punk3d?.playState(actualSpeed > 0.12 ? "walk" : "idle");
+      }
+      if (e.punk3d) {
+        e.mesh.position.set(e.x, e.y, e.z);
+        e.punk3d.update(dt, e.moveVx, e.moveVz, e.facing);
+      } else {
+        const isMoving = Math.hypot(e.moveVx, e.moveVz) > 0.12;
+        const walkBob = e.hitStunTimer <= 0 && !e.isAttacking && isMoving ? Math.abs(Math.sin(e.animTime * 8.5)) * 0.05 : 0;
+        e.mesh.position.set(e.x, e.y + walkBob, e.z);
+        const sprite = e.mesh.getObjectByName("enemy_sprite");
+        if (sprite) {
+          sprite.scale.x = e.facing;
+        }
+      }
+    }
+  }
+  resolveSoftOverlap() {
+    const alive = this.enemies.filter((e) => !e.isKO);
+    const minDist = 0.82;
+    const minX = this.scrollMinX + 0.6;
+    const maxX = this.scrollMaxX - 0.6;
+    for (let i = 0; i < alive.length; i++) {
+      for (let j = i + 1; j < alive.length; j++) {
+        const a = alive[i];
+        const b = alive[j];
+        if (Math.abs(a.z - b.z) > 0.65) continue;
+        const dx = b.x - a.x;
+        const absDx = Math.abs(dx);
+        if (absDx < minDist) {
+          const push = (minDist - absDx) * 0.5;
+          const dir = dx >= 0 ? 1 : -1;
+          const prevAX = a.x;
+          const prevAZ = a.z;
+          const prevBX = b.x;
+          const prevBZ = b.z;
+          a.x = Math.max(minX, Math.min(maxX, a.x - dir * push));
+          this.resolveEnemyCrateCollisions(a, prevAX, prevAZ);
+          b.x = Math.max(minX, Math.min(maxX, b.x + dir * push));
+          this.resolveEnemyCrateCollisions(b, prevBX, prevBZ);
+        }
+      }
+    }
+    if (this.player.position.y < 0.7) {
+      for (const e of alive) {
+        if (Math.abs(e.z - this.playerZ) > 0.58) continue;
+        const dx = e.x - this.player.position.x;
+        const absDx = Math.abs(dx);
+        if (absDx < 0.72) {
+          const push = (0.72 - absDx) * 0.5;
+          const dir = dx >= 0 ? 1 : -1;
+          const prevEX = e.x;
+          const prevEZ = e.z;
+          e.x = Math.max(minX, Math.min(maxX, e.x + dir * push));
+          const blocked = this.resolveEnemyCrateCollisions(e, prevEX, prevEZ);
+          if (blocked.blockedX) {
+            const zDir = this.playerZ <= e.z ? 1 : -1;
+            e.z = Math.max(CAREER_FLOOR_MIN_Z, Math.min(CAREER_FLOOR_MAX_Z, e.z + zDir * push));
+            this.resolveEnemyCrateCollisions(e, prevEX, prevEZ);
+          }
+        }
+      }
+    }
+    for (const e of alive) {
+      e.mesh.position.x = e.x;
+      e.mesh.position.z = e.z;
+    }
+  }
+  getHUDState() {
+    const activeBoss = this.enemies.find((e) => CareerMode.isBossArchetype(e.archetype) && !e.isKO) || null;
+    const waves = this.missionDef.waves;
+    const waveDef = waves[Math.min(this.currentWaveIdx, waves.length - 1)];
+    return {
+      missionId: this.missionId,
+      missionTitle: this.missionDef.title,
+      fighterName: this.config.name,
+      hp: Math.ceil(this.player.health),
+      maxHp: this.config.stats.maxHealth,
+      score: this.score,
+      waveIndex: Math.min(this.currentWaveIdx + 1, waves.length),
+      totalWaves: waves.length,
+      waveLabel: waveDef ? waveDef.label : "MISSION CLEAR",
+      goPrompt: this.goPrompt,
+      weapon: this.weapon ? { ...this.weapon } : null,
+      backupCharges: this.backupCharges,
+      backupActiveTimer: this.backupActiveTimer,
+      bossName: activeBoss ? activeBoss.name : null,
+      bossHp: activeBoss ? Math.ceil(activeBoss.hp) : 0,
+      bossMaxHp: activeBoss ? activeBoss.maxHp : 0,
+      enemiesDefeated: this.enemiesDefeated,
+      status: this.status
+    };
+  }
+  // --- VISUAL BUILDERS (Original Street Legends 2.5D Street & Night Rail-Yard, Enemies, Crates, Pickups, Police) ---
+  buildEnvironment() {
+    if (this.missionDef.envTheme === "railyard") {
+      this.buildRailYardEnvironment();
+    } else {
+      this.buildStreetEnvironment();
+    }
+  }
+  buildRailYardEnvironment() {
+    const len = this.missionDef.streetLength;
+    const groundGeo = new THREE.PlaneGeometry(len + 28, 7.2);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 1185311, roughness: 0.94, metalness: 0.08 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI * 0.5;
+    ground.position.set(len * 0.5, -0.012, 0);
+    ground.receiveShadow = true;
+    this.envGroup.add(ground);
+    const railMat = new THREE.MeshStandardMaterial({ color: 9741240, metalness: 0.85, roughness: 0.28 });
+    const tieMat = new THREE.MeshBasicMaterial({ color: 2695192 });
+    for (const trackCenterZ of [-1.25, 1.15]) {
+      const railA = new THREE.Mesh(new THREE.PlaneGeometry(len + 24, 0.09), railMat);
+      railA.rotation.x = -Math.PI * 0.5;
+      railA.position.set(len * 0.5, -2e-3, trackCenterZ - 0.34);
+      const railB = new THREE.Mesh(new THREE.PlaneGeometry(len + 24, 0.09), railMat);
+      railB.rotation.x = -Math.PI * 0.5;
+      railB.position.set(len * 0.5, -2e-3, trackCenterZ + 0.34);
+      this.envGroup.add(railA, railB);
+    }
+    const tieGeo = new THREE.PlaneGeometry(0.24, 1.02);
+    for (let x = -4; x <= len + 8; x += 1.25) {
+      for (const trackCenterZ of [-1.25, 1.15]) {
+        const tie = new THREE.Mesh(tieGeo, tieMat);
+        tie.rotation.x = -Math.PI * 0.5;
+        tie.position.set(x, -4e-3, trackCenterZ);
+        this.envGroup.add(tie);
+      }
+    }
+    const platformGeo = new THREE.BoxGeometry(len + 24, 0.34, 1.5);
+    const platformMat = new THREE.MeshStandardMaterial({ color: 1976635, roughness: 0.82 });
+    const platform = new THREE.Mesh(platformGeo, platformMat);
+    platform.position.set(len * 0.5, 0.17, CAREER_FLOOR_MIN_Z - 1);
+    this.envGroup.add(platform);
+    const hazardGeo = new THREE.PlaneGeometry(1.8, 0.16);
+    const hazardAmber = new THREE.MeshBasicMaterial({ color: 16096779 });
+    for (let x = -2; x <= len + 6; x += 3.6) {
+      const stripe = new THREE.Mesh(hazardGeo, hazardAmber);
+      stripe.rotation.x = -Math.PI * 0.5;
+      stripe.position.set(x, -1e-3, 0);
+      this.envGroup.add(stripe);
+    }
+    const containerColors = [8138002, 1981066, 1332013, 3359061, 8330525];
+    const signalColors = [16096779, 15680580, 3718648, 1096065];
+    for (let i = 0; i < 13; i++) {
+      const cx = i * 5.8;
+      const cw = 5.1;
+      const ch = 2.6;
+      const lowerContainer = new THREE.Mesh(
+        new THREE.BoxGeometry(cw, ch, 2.3),
+        new THREE.MeshStandardMaterial({ color: containerColors[i % containerColors.length], roughness: 0.78, metalness: 0.25 })
+      );
+      lowerContainer.position.set(cx, ch * 0.5, CAREER_FLOOR_MIN_Z - 2.65);
+      this.envGroup.add(lowerContainer);
+      if (i % 2 === 0) {
+        const upperContainer = new THREE.Mesh(
+          new THREE.BoxGeometry(cw * 0.96, ch, 2.25),
+          new THREE.MeshStandardMaterial({ color: containerColors[(i + 2) % containerColors.length], roughness: 0.78, metalness: 0.25 })
+        );
+        upperContainer.position.set(cx + 0.15, ch * 1.5, CAREER_FLOOR_MIN_Z - 2.7);
+        this.envGroup.add(upperContainer);
+      }
+      const signalBar = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 0.34, 0.14),
+        new THREE.MeshBasicMaterial({ color: signalColors[i % signalColors.length] })
+      );
+      signalBar.position.set(cx, i % 2 === 0 ? 4.4 : 2.1, CAREER_FLOOR_MIN_Z - 1.48);
+      this.envGroup.add(signalBar);
+      if (i % 2 === 1) {
+        const mast = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.1, 5.2, 8),
+          new THREE.MeshStandardMaterial({ color: 6583435, metalness: 0.7 })
+        );
+        mast.position.set(cx + 2.5, 2.6, CAREER_FLOOR_MIN_Z - 0.55);
+        this.envGroup.add(mast);
+        const flood = new THREE.Mesh(
+          new THREE.BoxGeometry(0.55, 0.26, 0.24),
+          new THREE.MeshBasicMaterial({ color: 16638023 })
+        );
+        flood.position.set(cx + 2.5, 5.15, CAREER_FLOOR_MIN_Z - 0.35);
+        this.envGroup.add(flood);
+      }
+    }
+    const strobeGeo = new THREE.BoxGeometry(2.6, 0.24, 0.24);
+    const strobeMat = new THREE.MeshBasicMaterial({ color: 2450411 });
+    this.policeStrobeMesh = new THREE.Mesh(strobeGeo, strobeMat);
+    this.policeStrobeMesh.visible = false;
+    this.envGroup.add(this.policeStrobeMesh);
+  }
+  buildStreetEnvironment() {
+    const roadGeo = new THREE.PlaneGeometry(STREET_LENGTH + 24, 6.4);
+    const roadMat = new THREE.MeshStandardMaterial({ color: 1448484, roughness: 0.9, metalness: 0.1 });
+    const road = new THREE.Mesh(roadGeo, roadMat);
+    road.rotation.x = -Math.PI * 0.5;
+    road.position.set(STREET_LENGTH * 0.5, -0.01, 0);
+    road.receiveShadow = true;
+    this.envGroup.add(road);
+    const curbGeo = new THREE.BoxGeometry(STREET_LENGTH + 24, 0.28, 1.4);
+    const curbMat = new THREE.MeshStandardMaterial({ color: 2896966, roughness: 0.85 });
+    const curb = new THREE.Mesh(curbGeo, curbMat);
+    curb.position.set(STREET_LENGTH * 0.5, 0.14, CAREER_FLOOR_MIN_Z - 0.95);
+    this.envGroup.add(curb);
+    const dashGeo = new THREE.PlaneGeometry(2.2, 0.14);
+    const dashMat = new THREE.MeshBasicMaterial({ color: 16436245 });
+    for (let x = 0; x <= STREET_LENGTH + 4; x += 5) {
+      const dash = new THREE.Mesh(dashGeo, dashMat);
+      dash.rotation.x = -Math.PI * 0.5;
+      dash.position.set(x, -2e-3, 0);
+      this.envGroup.add(dash);
+    }
+    const buildingColors = [1120295, 1973067, 2042167, 1516884, 2565930];
+    const neonColors = [54015, 16722517, 16096779, 11032055, 1096065];
+    for (let i = 0; i < 14; i++) {
+      const bx = i * 6;
+      const bw = 5.4;
+      const bh = 6.2 + i % 3 * 1.4;
+      const bMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(bw, bh, 2.2),
+        new THREE.MeshStandardMaterial({ color: buildingColors[i % buildingColors.length], roughness: 0.85 })
+      );
+      bMesh.position.set(bx, bh * 0.5, CAREER_FLOOR_MIN_Z - 2.6);
+      this.envGroup.add(bMesh);
+      const neon = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.45, 0.12),
+        new THREE.MeshBasicMaterial({ color: neonColors[i % neonColors.length] })
+      );
+      neon.position.set(bx, 3.3 + i % 2 * 0.8, CAREER_FLOOR_MIN_Z - 1.45);
+      this.envGroup.add(neon);
+      if (i % 2 === 0) {
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.08, 4.4, 8),
+          new THREE.MeshStandardMaterial({ color: 4674921, metalness: 0.6 })
+        );
+        pole.position.set(bx + 2.4, 2.2, CAREER_FLOOR_MIN_Z - 0.5);
+        this.envGroup.add(pole);
+        const lamp = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 16707722 })
+        );
+        lamp.position.set(bx + 2.4, 4.4, CAREER_FLOOR_MIN_Z - 0.3);
+        this.envGroup.add(lamp);
+      }
+    }
+    const strobeGeo = new THREE.BoxGeometry(2.6, 0.24, 0.24);
+    const strobeMat = new THREE.MeshBasicMaterial({ color: 2450411 });
+    this.policeStrobeMesh = new THREE.Mesh(strobeGeo, strobeMat);
+    this.policeStrobeMesh.visible = false;
+    this.envGroup.add(this.policeStrobeMesh);
+  }
+  attachPlayerWeaponVisual() {
+    const group = new THREE.Group();
+    group.name = "career_held_weapon";
+    group.visible = false;
+    const handGrip = this.player.root.getObjectByName("aynur_weapon_grip") || this.player.meshResult.bones.rightHand || this.player.root;
+    handGrip.add(group);
+    this.weaponVisualMesh = group;
+    this.builtWeaponType = null;
+  }
+  updatePlayerWeaponVisual() {
+    this.player.forceLeadPunchHand = this.weapon !== null;
+    if (!this.weaponVisualMesh) return;
+    if (!this.weapon) {
+      this.weaponVisualMesh.visible = false;
+      this.weaponVisualMesh.clear();
+      this.builtWeaponType = null;
+      return;
+    }
+    const avatarGroup = this.player.root.getObjectByName("aynur_avatar_group");
+    const rigGroup = avatarGroup?.getObjectByName("aynur_rig_group");
+    const turnFrontMesh = avatarGroup?.getObjectByName("aynur_turn_front_mesh");
+    const rigGrip = rigGroup?.getObjectByName("aynur_weapon_grip");
+    const fallbackGrip = avatarGroup?.getObjectByName("aynur_fallback_weapon_grip");
+    const rigCfg = Aynur2DRig.getRigConfig(this.player.config.id);
+    const gripCfg = rigGrip?.userData.weaponGripConfig || rigCfg.weaponGrip;
+    const useFallbackAnchor = !rigGrip || rigGroup && !rigGroup.visible;
+    const targetParent = (useFallbackAnchor ? fallbackGrip : rigGrip) || rigGrip || this.player.meshResult.bones.rightHand || this.player.root;
+    if (this.weaponVisualMesh.parent !== targetParent) {
+      targetParent.add(this.weaponVisualMesh);
+    }
+    if (useFallbackAnchor && fallbackGrip) {
+      const isTurnBridge = !!turnFrontMesh && turnFrontMesh.visible;
+      const px = isTurnBridge ? gripCfg.frontTurnGripPx : gripCfg.gripPx;
+      const [wx, wy] = Aynur2DRig.pxToWorld(px[0], px[1]);
+      fallbackGrip.position.set(wx, wy, isTurnBridge ? 0.017 : 8e-3);
+    }
+    if (this.builtWeaponType !== this.weapon.type || this.weaponVisualMesh.children.length === 0) {
+      this.weaponVisualMesh.clear();
+      const isPipe = this.weapon.type === "pipe";
+      const propGroup = new THREE.Group();
+      propGroup.name = isPipe ? "held_pipe_prop" : "held_knife_prop";
+      if (isPipe) {
+        const pipeShaft = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.042, 0.042, 0.96, 10),
+          new THREE.MeshStandardMaterial({ color: 13358561, metalness: 0.85, roughness: 0.25 })
+        );
+        const gripTape = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.047, 0.047, 0.22, 10),
+          new THREE.MeshStandardMaterial({ color: 1976635, roughness: 0.85 })
+        );
+        gripTape.position.y = -0.24;
+        const tipCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.048, 0.048, 0.06, 10),
+          new THREE.MeshStandardMaterial({ color: 9741240, metalness: 0.9, roughness: 0.2 })
+        );
+        tipCap.position.y = 0.46;
+        propGroup.add(pipeShaft, gripTape, tipCap);
+      } else {
+        const handle = new THREE.Mesh(
+          new THREE.BoxGeometry(0.16, 0.055, 0.045),
+          new THREE.MeshStandardMaterial({ color: 1976635, roughness: 0.8 })
+        );
+        handle.position.x = -0.14;
+        const guard = new THREE.Mesh(
+          new THREE.BoxGeometry(0.03, 0.13, 0.055),
+          new THREE.MeshStandardMaterial({ color: 16096779, metalness: 0.7, roughness: 0.3 })
+        );
+        guard.position.x = -0.05;
+        const blade = new THREE.Mesh(
+          new THREE.BoxGeometry(0.38, 0.085, 0.025),
+          new THREE.MeshStandardMaterial({ color: 15857145, metalness: 0.92, roughness: 0.14 })
+        );
+        blade.position.x = 0.15;
+        propGroup.add(handle, guard, blade);
+      }
+      this.weaponVisualMesh.add(propGroup);
+      this.builtWeaponType = this.weapon.type;
+    }
+    const itemTune = this.weapon.type === "pipe" ? gripCfg.pipe : gripCfg.knife;
+    this.weaponVisualMesh.position.set(
+      itemTune.offset[0],
+      itemTune.offset[1],
+      itemTune.offset[2]
+    );
+    this.weaponVisualMesh.rotation.set(0, 0, itemTune.rotZ);
+    this.weaponVisualMesh.visible = true;
+  }
+  createCrateMesh() {
+    const g = new THREE.Group();
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 0.95, 0.95),
+      new THREE.MeshStandardMaterial({ color: 9584654, roughness: 0.85 })
+    );
+    box.position.y = 0.475;
+    box.castShadow = true;
+    g.add(box);
+    const band = new THREE.Mesh(
+      new THREE.BoxGeometry(0.99, 0.16, 0.99),
+      new THREE.MeshStandardMaterial({ color: 16096779, roughness: 0.5, metalness: 0.3 })
+    );
+    band.position.y = 0.475;
+    g.add(band);
+    return g;
+  }
+  createPickupMesh(type) {
+    const g = new THREE.Group();
+    if (type === "pipe") {
+      const pipe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.07, 0.07, 0.95, 8),
+        new THREE.MeshBasicMaterial({ color: 9684477 })
+      );
+      pipe.rotation.z = Math.PI * 0.35;
+      g.add(pipe);
+    } else {
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.14, 0.06),
+        new THREE.MeshBasicMaterial({ color: 16638023 })
+      );
+      g.add(blade);
+    }
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.32, 0.44, 16),
+      new THREE.MeshBasicMaterial({ color: type === "pipe" ? 3718648 : 16436245, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI * 0.5;
+    ring.position.y = -0.26;
+    g.add(ring);
+    return g;
+  }
+  createOfficerMesh(index) {
+    const group = new THREE.Group();
+    group.name = `career_police_officer_${index}`;
+    const tex = this.getOrCreateCharacterSpriteTexture("officer");
+    const mat = new THREE.MeshBasicMaterial({
+      ...tex ? { map: tex } : {},
+      color: tex ? 16777215 : 1920728,
+      transparent: true,
+      alphaTest: 0.05,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 2.05), mat);
+    plane.position.y = 1.02;
+    group.add(plane);
+    const muzzle = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 16707722 })
+    );
+    muzzle.position.set(0.55, 1.25, 0.08);
+    muzzle.visible = false;
+    group.add(muzzle);
+    return { group, muzzle };
+  }
+  preloadEnemyArtworks() {
+    if (typeof document === "undefined" || typeof document.createElementNS !== "function") return;
+    Punk3DController.preloadAssets();
+    const loader = new THREE.TextureLoader();
+    Object.keys(CareerMode.ENEMY_ART_PATHS).forEach((arch) => {
+      if (CareerMode.externalEnemyTextures.has(arch)) return;
+      const tex = loader.load(CareerMode.ENEMY_ART_PATHS[arch], (loaded) => {
+        loaded.colorSpace = THREE.SRGBColorSpace;
+        loaded.minFilter = THREE.LinearFilter;
+        loaded.magFilter = THREE.LinearFilter;
+        loaded.generateMipmaps = false;
+        loaded.needsUpdate = true;
+      });
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      CareerMode.externalEnemyTextures.set(arch, tex);
+    });
+  }
+  createEnemy(id, name, archetype, x, z) {
+    const stats = {
+      punk: { hp: 42, speed: 2.8, dmg: 7, range: 1.35, score: 200, scale: 1 },
+      striker: { hp: 52, speed: 3.5, dmg: 9, range: 1.45, score: 250, scale: 1.02 },
+      bruiser: { hp: 78, speed: 2.2, dmg: 13, range: 1.55, score: 350, scale: 1.08 },
+      boss: { hp: 180, speed: 3, dmg: 16, range: 1.75, score: 1e3, scale: 1.14 },
+      boss_railyard: { hp: 220, speed: 3.15, dmg: 18, range: 1.85, score: 1400, scale: 1.16 }
+    };
+    const st = stats[archetype];
+    const isBoss = CareerMode.isBossArchetype(archetype);
+    const group = new THREE.Group();
+    group.name = `career_enemy_${id}`;
+    group.position.set(x, 0, z);
+    const fallbackTex = this.getOrCreateCharacterSpriteTexture(archetype);
+    const artPath = CareerMode.ENEMY_ART_PATHS[archetype];
+    let activeTex = CareerMode.externalEnemyTextures.get(archetype) || fallbackTex;
+    const mat = new THREE.MeshBasicMaterial({
+      ...activeTex ? { map: activeTex } : {},
+      color: activeTex ? 16777215 : isBoss ? 14427686 : 8141549,
+      transparent: true,
+      alphaTest: 0.04,
+      side: THREE.DoubleSide,
+      toneMapped: false
+    });
+    if (typeof document !== "undefined" && typeof document.createElementNS === "function" && !CareerMode.externalEnemyTextures.has(archetype)) {
+      const loader = new THREE.TextureLoader();
+      const loadedTex = loader.load(artPath, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.generateMipmaps = false;
+        tex.needsUpdate = true;
+        mat.map = tex;
+        mat.color.setHex(16777215);
+        mat.needsUpdate = true;
+      });
+      loadedTex.colorSpace = THREE.SRGBColorSpace;
+      loadedTex.minFilter = THREE.LinearFilter;
+      loadedTex.magFilter = THREE.LinearFilter;
+      loadedTex.generateMipmaps = false;
+      CareerMode.externalEnemyTextures.set(archetype, loadedTex);
+    }
+    const planeH = 2.32 * st.scale;
+    const planeW = planeH * (600 / 778);
+    const spriteGeo = new THREE.PlaneGeometry(planeW, planeH);
+    spriteGeo.translate(0, planeH * 0.5 - 0.25 * st.scale, 0);
+    const sprite = new THREE.Mesh(spriteGeo, mat);
+    sprite.name = "enemy_sprite";
+    sprite.userData.artPath = artPath;
+    group.add(sprite);
+    let punk3d;
+    if (archetype === "punk") {
+      sprite.visible = false;
+      punk3d = new Punk3DController(-1);
+      group.add(punk3d.root);
+    }
+    const shadowGeo = new THREE.CircleGeometry(0.56 * st.scale, 20);
+    shadowGeo.scale(1, 0.34, 1);
+    const shadowMat = new THREE.MeshBasicMaterial({
+      color: 329485,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false
+    });
+    const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+    shadowMesh.name = "enemy_ground_shadow";
+    shadowMesh.rotation.x = -Math.PI * 0.5;
+    shadowMesh.position.set(0, 0.012, 0);
+    group.add(shadowMesh);
+    if (isBoss) {
+      const ringGeo = new THREE.RingGeometry(0.62, 0.8, 24);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: archetype === "boss_railyard" ? 16096779 : 15680580,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.78
+      });
+      const windupRing = new THREE.Mesh(ringGeo, ringMat);
+      windupRing.name = "boss_windup_ring";
+      windupRing.rotation.x = -Math.PI * 0.5;
+      windupRing.position.set(0, 0.022, 0);
+      windupRing.visible = false;
+      group.add(windupRing);
+    }
+    const hpBg = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.94, 0.1),
+      new THREE.MeshBasicMaterial({ color: 988970, side: THREE.DoubleSide })
+    );
+    hpBg.position.set(0, 2.18 * st.scale, 0.04);
+    group.add(hpBg);
+    const hpFill = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.9, 0.07),
+      new THREE.MeshBasicMaterial({ color: isBoss ? 16096779 : 15680580, side: THREE.DoubleSide })
+    );
+    hpFill.position.set(0, 2.18 * st.scale, 0.05);
+    group.add(hpFill);
+    return {
+      id,
+      name,
+      archetype,
+      x,
+      y: 0,
+      z,
+      vx: 0,
+      vy: 0,
+      radiusX: Number((0.42 * st.scale).toFixed(3)),
+      radiusZ: Number((CAREER_FIGHTER_CRATE_DEPTH_RADIUS * st.scale).toFixed(3)),
+      facing: -1,
+      hp: st.hp,
+      maxHp: st.hp,
+      speed: st.speed,
+      damage: st.dmg,
+      attackRange: st.range,
+      attackCooldown: 0.6,
+      attackWindup: 0,
+      attackWindupMax: isBoss ? 0.48 : 0.34,
+      attackRecoveryTimer: 0,
+      isAttacking: false,
+      hasHitPlayerThisSwing: false,
+      hitStunTimer: 0,
+      hitFlashTimer: 0,
+      isKO: false,
+      koTimer: 0,
+      animTime: Math.random() * 6,
+      scoreValue: st.score,
+      mesh: group,
+      hpFillMesh: hpFill,
+      moveVx: 0,
+      moveVz: 0,
+      detourCrateId: null,
+      detourDirZ: 0,
+      punk3d
+    };
+  }
+  /**
+   * Generates crisp, original stylized 2D street-brawler sprites for enemy NPCs, boss, and police allies.
+   */
+  getOrCreateCharacterSpriteTexture(kind) {
+    if (typeof document === "undefined" || typeof document.createElementNS !== "function") {
+      return null;
+    }
+    const cached = CareerMode.textureCache.get(kind);
+    if (cached) return cached;
+    const c = document.createElement("canvas");
+    c.width = 160;
+    c.height = 220;
+    const ctx = c.getContext("2d");
+    const palette = {
+      punk: { coat: "#7c3aed", pants: "#1e293b", accent: "#f43f5e", hair: "#facc15", skin: "#f1c29b" },
+      striker: { coat: "#0f766e", pants: "#18181b", accent: "#38bdf8", hair: "#18181b", skin: "#e6b08a" },
+      bruiser: { coat: "#9a3412", pants: "#27272a", accent: "#fb923c", hair: "#292524", skin: "#d89b72" },
+      boss: { coat: "#991b1b", pants: "#111827", accent: "#facc15", hair: "#e2e8f0", skin: "#ecc09c" },
+      boss_railyard: { coat: "#1e293b", pants: "#0f172a", accent: "#f59e0b", hair: "#27272a", skin: "#d89b72" },
+      officer: { coat: "#1d4ed8", pants: "#0f172a", accent: "#facc15", hair: "#1e293b", skin: "#f1c29b" }
+    };
+    const p = palette[kind];
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(80, 206, 36, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.pants;
+    ctx.fillRect(54, 128, 22, 66);
+    ctx.fillRect(86, 128, 22, 66);
+    ctx.fillStyle = "#09090b";
+    ctx.fillRect(50, 190, 28, 14);
+    ctx.fillRect(84, 190, 30, 14);
+    ctx.fillStyle = p.coat;
+    ctx.beginPath();
+    ctx.roundRect(46, 66, 68, 66, 12);
+    ctx.fill();
+    ctx.fillStyle = p.accent;
+    if (kind === "officer") {
+      ctx.fillRect(88, 82, 12, 12);
+    } else if (kind === "boss") {
+      ctx.fillRect(46, 66, 68, 10);
+      ctx.fillRect(74, 76, 12, 54);
+    } else {
+      ctx.fillRect(52, 86, 56, 8);
+    }
+    ctx.fillStyle = p.coat;
+    ctx.fillRect(36, 74, 16, 42);
+    ctx.fillRect(108, 76, 26, 18);
+    ctx.fillStyle = p.skin;
+    ctx.beginPath();
+    ctx.arc(44, 118, 9, 0, Math.PI * 2);
+    ctx.arc(134, 85, 9, 0, Math.PI * 2);
+    ctx.fill();
+    if (kind === "officer") {
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(136, 77, 16, 7);
+      ctx.fillRect(136, 83, 6, 8);
+    }
+    ctx.fillStyle = p.skin;
+    ctx.beginPath();
+    ctx.arc(82, 46, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = kind === "officer" ? "#1e3a8a" : p.hair;
+    if (kind === "officer") {
+      ctx.fillRect(60, 24, 46, 14);
+      ctx.fillRect(80, 34, 30, 5);
+    } else {
+      ctx.beginPath();
+      ctx.arc(80, 38, 21, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#09090b";
+    ctx.fillRect(86, 42, 5, 5);
+    ctx.fillRect(96, 42, 5, 5);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    CareerMode.textureCache.set(kind, tex);
+    return tex;
+  }
+}
+
 class UIManager {
   audio;
   listeners;
@@ -3097,6 +7140,13 @@ class UIManager {
   victoryEl = document.getElementById("victory-screen");
   pauseModalEl = document.getElementById("pause-modal");
   rotateOverlayEl = document.getElementById("rotate-overlay");
+  // Career Mode Screen & HUD Elements
+  careerSelectEl = document.getElementById("career-select-screen");
+  careerHudEl = document.getElementById("career-hud");
+  careerResultEl = document.getElementById("career-result-screen");
+  careerSelectIndex = 3;
+  // Default to Aynur in solo Career select
+  careerMissionId = "mission_1";
   // Top Nav Controls
   pauseBtn = document.getElementById("btn-pause");
   touchToggleBtn = document.getElementById("touch-toggle-btn");
@@ -3168,7 +7218,9 @@ class UIManager {
     this.init3DPreviews();
     this.renderCharacterCards();
     this.renderArenaCards();
+    this.renderCareerFighterCards();
     this.updateCharacterSelectionUI();
+    this.updateCareerSelectionUI();
   }
   init3DPreviews() {
     try {
@@ -3189,6 +7241,50 @@ class UIManager {
     btnStart.addEventListener("click", () => {
       this.audio.playMenuSelect();
       this.listeners.onStartClicked();
+    });
+    const btnCareer = document.getElementById("btn-career");
+    btnCareer?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCareerClicked?.();
+    });
+    document.getElementById("btn-career-deploy")?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      const chosen = CHARACTER_LIST[this.careerSelectIndex] || CHARACTER_LIST[0];
+      const missionToDeploy = CareerMode.isMissionUnlocked(this.careerMissionId) ? this.careerMissionId : "mission_1";
+      this.listeners.onCareerDeploy?.(chosen, missionToDeploy);
+    });
+    document.getElementById("career-mission-card-mission_1")?.addEventListener("click", () => {
+      this.careerMissionId = "mission_1";
+      this.audio.playMenuHover();
+      this.updateCareerSelectionUI();
+    });
+    document.getElementById("career-mission-card-mission_2")?.addEventListener("click", () => {
+      if (!CareerMode.isMissionUnlocked("mission_2")) {
+        return;
+      }
+      this.careerMissionId = "mission_2";
+      this.audio.playMenuHover();
+      this.updateCareerSelectionUI();
+    });
+    document.getElementById("btn-career-continue-m2")?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCareerContinueNextMission?.();
+    });
+    document.getElementById("btn-career-back")?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCareerMainMenu?.();
+    });
+    document.getElementById("btn-career-retry")?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCareerRetry?.();
+    });
+    document.getElementById("btn-career-change-fighter")?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCareerChangeFighter?.();
+    });
+    document.getElementById("btn-career-main-menu")?.addEventListener("click", () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCareerMainMenu?.();
     });
     const btnControls = document.getElementById("btn-controls");
     btnControls.addEventListener("click", () => {
@@ -3554,6 +7650,8 @@ class UIManager {
     this.hideAllScreens();
     this.p1NameEl.textContent = p1Name;
     this.p2NameEl.textContent = p2Name;
+    this.showCombo(1, 0, null);
+    this.showCombo(2, 0, null);
     this.gameHudEl.classList.remove("hidden");
     this.gameHudEl.classList.add("active");
     this.pauseBtn?.classList.remove("hidden");
@@ -3598,6 +7696,188 @@ class UIManager {
     this.pauseBtn?.classList.add("hidden");
     this.touchToggleBtn?.classList.add("hidden");
     this.rotateOverlayEl?.classList.add("hidden");
+    this.careerSelectEl?.classList.add("hidden");
+    this.careerSelectEl?.classList.remove("active");
+    this.careerHudEl?.classList.add("hidden");
+    this.careerHudEl?.classList.remove("active");
+    this.careerResultEl?.classList.add("hidden");
+    this.careerResultEl?.classList.remove("active");
+  }
+  // --- SOLO CAREER MODE UI ---
+  renderCareerFighterCards() {
+    const grid = document.getElementById("career-fighter-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    CHARACTER_LIST.forEach((char, idx) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "career-fighter-card";
+      card.id = `career-card-${char.id}`;
+      card.innerHTML = `
+        <img src="${char.portraitPath}" alt="${char.name}" />
+        <span class="career-fighter-card-name">${char.name}</span>
+      `;
+      card.addEventListener("click", () => {
+        this.careerSelectIndex = idx;
+        this.audio.playMenuHover();
+        this.updateCareerSelectionUI();
+      });
+      grid.appendChild(card);
+    });
+  }
+  updateCareerSelectionUI() {
+    const chosen = CHARACTER_LIST[this.careerSelectIndex] || CHARACTER_LIST[0];
+    CHARACTER_LIST.forEach((c, idx) => {
+      const card = document.getElementById(`career-card-${c.id}`);
+      card?.classList.toggle("selected", idx === this.careerSelectIndex);
+    });
+    const progress = CareerMode.loadProgress();
+    if (this.careerMissionId === "mission_2" && !progress.mission2Unlocked) {
+      this.careerMissionId = "mission_1";
+    }
+    const m1Card = document.getElementById("career-mission-card-mission_1");
+    const m2Card = document.getElementById("career-mission-card-mission_2");
+    const m1Status = document.getElementById("career-mission-status-mission_1");
+    const m2Status = document.getElementById("career-mission-status-mission_2");
+    m1Card?.classList.toggle("selected", this.careerMissionId === "mission_1");
+    if (m1Status) {
+      m1Status.textContent = progress.mission1Cleared ? "✓ CLEARED" : "UNLOCKED";
+      m1Status.className = `career-mission-badge ${progress.mission1Cleared ? "cleared" : "unlocked"}`;
+    }
+    if (m2Card) {
+      m2Card.classList.toggle("locked", !progress.mission2Unlocked);
+      m2Card.classList.toggle("selected", this.careerMissionId === "mission_2" && progress.mission2Unlocked);
+      m2Card.disabled = !progress.mission2Unlocked;
+    }
+    if (m2Status) {
+      if (progress.mission2Cleared) {
+        m2Status.textContent = "✓ CLEARED";
+        m2Status.className = "career-mission-badge cleared";
+      } else if (progress.mission2Unlocked) {
+        m2Status.textContent = "UNLOCKED";
+        m2Status.className = "career-mission-badge unlocked";
+      } else {
+        m2Status.textContent = "🔒 CLEAR MISSION 1";
+        m2Status.className = "career-mission-badge locked";
+      }
+    }
+    const missionDef = CAREER_MISSIONS[this.careerMissionId] || CAREER_MISSIONS.mission_1;
+    const subEl = document.getElementById("career-select-sub");
+    if (subEl) {
+      subEl.textContent = missionDef.description;
+    }
+    const deployBtnText = document.querySelector("#btn-career-deploy .btn-text");
+    if (deployBtnText) {
+      deployBtnText.textContent = this.careerMissionId === "mission_2" ? "DEPLOY TO RAIL YARD" : "DEPLOY TO STREET";
+    }
+    const img = document.getElementById("career-preview-img");
+    const nameEl = document.getElementById("career-preview-name");
+    const titleEl = document.getElementById("career-preview-title");
+    const bioEl = document.getElementById("career-preview-bio");
+    if (img) img.src = chosen.portraitPath;
+    if (nameEl) nameEl.textContent = chosen.name;
+    if (titleEl) titleEl.textContent = `${chosen.title} • ${chosen.archetype}`;
+    if (bioEl) bioEl.textContent = chosen.bio;
+  }
+  showCareerSelect() {
+    this.isCharSelectActive = false;
+    this.hideAllScreens();
+    this.careerSelectEl?.classList.remove("hidden");
+    this.careerSelectEl?.classList.add("active");
+    this.updateCareerSelectionUI();
+  }
+  showCareerHUD() {
+    this.isCharSelectActive = false;
+    this.hideAllScreens();
+    this.careerHudEl?.classList.remove("hidden");
+    this.careerHudEl?.classList.add("active");
+    this.pauseBtn?.classList.remove("hidden");
+    this.touchToggleBtn?.classList.remove("hidden");
+  }
+  updateCareerHUD(state) {
+    const nameEl = document.getElementById("career-hud-name");
+    const hpText = document.getElementById("career-hud-hp-text");
+    const hpFill = document.getElementById("career-hud-hp-fill");
+    const weaponPill = document.getElementById("career-weapon-pill");
+    const backupPill = document.getElementById("career-backup-pill");
+    const waveLabel = document.getElementById("career-wave-label");
+    const scoreEl = document.getElementById("career-score-val");
+    const goBanner = document.getElementById("career-go-banner");
+    const bossBar = document.getElementById("career-boss-bar");
+    const bossName = document.getElementById("career-boss-name");
+    const bossHpText = document.getElementById("career-boss-hp-text");
+    const bossHpFill = document.getElementById("career-boss-hp-fill");
+    const touchBackupBtn = document.getElementById("career-touch-backup");
+    if (nameEl) nameEl.textContent = state.fighterName;
+    if (hpText) hpText.textContent = `${Math.max(0, state.hp)} / ${state.maxHp}`;
+    if (hpFill) hpFill.style.width = `${Math.max(0, Math.min(100, state.hp / state.maxHp * 100))}%`;
+    if (waveLabel) waveLabel.textContent = state.waveLabel;
+    if (scoreEl) scoreEl.textContent = `SCORE ${String(state.score).padStart(5, "0")}`;
+    if (goBanner) goBanner.classList.toggle("hidden", !state.goPrompt);
+    if (weaponPill) {
+      if (state.weapon) {
+        const wLabel = state.weapon.type === "pipe" ? "STEEL PIPE" : "COMBAT KNIFE";
+        weaponPill.textContent = `WEAPON: ${wLabel} (${state.weapon.usesLeft}/${state.weapon.maxUses})`;
+        weaponPill.className = "career-pill-badge weapon-active";
+      } else {
+        weaponPill.textContent = "WEAPON: UNARMED";
+        weaponPill.className = "career-pill-badge weapon-unarmed";
+      }
+    }
+    if (backupPill) {
+      if (state.backupActiveTimer > 0) {
+        backupPill.textContent = `POLICE BACKUP: ACTIVE (${state.backupActiveTimer.toFixed(1)}s)`;
+        backupPill.className = "career-pill-badge backup-active";
+      } else if (state.backupCharges > 0) {
+        backupPill.textContent = `POLICE BACKUP: READY [${state.backupCharges}/1] (H)`;
+        backupPill.className = "career-pill-badge backup-ready";
+      } else {
+        backupPill.textContent = "POLICE BACKUP: USED [0/1]";
+        backupPill.className = "career-pill-badge backup-used";
+      }
+    }
+    if (touchBackupBtn) {
+      touchBackupBtn.classList.toggle("backup-spent", state.backupCharges <= 0 && state.backupActiveTimer <= 0);
+    }
+    if (bossBar) {
+      if (state.bossName && state.bossMaxHp > 0) {
+        bossBar.classList.remove("hidden");
+        if (bossName) bossName.textContent = state.bossName;
+        if (bossHpText) bossHpText.textContent = `${Math.max(0, state.bossHp)} / ${state.bossMaxHp}`;
+        if (bossHpFill) bossHpFill.style.width = `${Math.max(0, Math.min(100, state.bossHp / state.bossMaxHp * 100))}%`;
+      } else {
+        bossBar.classList.add("hidden");
+      }
+    }
+  }
+  showCareerResult(status, state) {
+    this.isCharSelectActive = false;
+    this.hideAllScreens();
+    this.careerResultEl?.classList.remove("hidden");
+    this.careerResultEl?.classList.add("active");
+    const badge = document.getElementById("career-res-badge");
+    const title = document.getElementById("career-res-title");
+    const fighter = document.getElementById("career-res-fighter");
+    const score = document.getElementById("career-res-score");
+    const kos = document.getElementById("career-res-kos");
+    const wave = document.getElementById("career-res-wave");
+    const continueBtn = document.getElementById("btn-career-continue-m2");
+    if (badge) {
+      badge.textContent = status === "victory" ? `${state.missionTitle} CLEAR` : `${state.missionTitle} FAILED`;
+    }
+    if (title) {
+      title.textContent = status === "victory" ? state.missionId === "mission_2" ? "RAIL YARD SECURED!" : "STREETS SECURED!" : "KNOCKED OUT!";
+      title.style.color = status === "victory" ? "#fde047" : "#f87171";
+    }
+    if (fighter) fighter.textContent = state.fighterName;
+    if (score) score.textContent = String(state.score);
+    if (kos) kos.textContent = String(state.enemiesDefeated);
+    if (wave) wave.textContent = `${state.waveIndex} / ${state.totalWaves}`;
+    if (continueBtn) {
+      const showContinue = status === "victory" && state.missionId === "mission_1";
+      continueBtn.classList.toggle("hidden", !showContinue);
+      continueBtn.style.display = showContinue ? "" : "none";
+    }
   }
   // --- IN-GAME HUD UPDATES ---
   updateHUD(p1Hp, p2Hp, p1MaxHp, p2MaxHp, p1CdRemain, p2CdRemain, maxCd, p1RoundsWon, p2RoundsWon, currentRound, timerSeconds) {
@@ -3732,6 +8012,12 @@ class InputManager {
     "KeyL",
     "Semicolon",
     "KeyO",
+    "KeyJ",
+    "KeyZ",
+    "KeyX",
+    "KeyC",
+    "KeyV",
+    "KeyE",
     "Space"
   ]);
   constructor() {
@@ -3965,6 +8251,42 @@ class InputManager {
       jumpTriggered
     };
   }
+  /**
+   * Solo Career Mode input mapping:
+   * - Move (Left/Right + Up/Down depth, including diagonals): WASD or Arrow Keys
+   * - Separate Jump: Space, KeyX, or KeyK
+   * - Punch / Pickup / Weapon: KeyF, KeyJ, or KeyZ
+   * - Kick: KeyG or KeyL
+   * - Police Backup Call: KeyH, KeyC, KeyV, or KeyE
+   */
+  getCareerActions() {
+    const moveLeft = this.isKeyDown("KeyA") || this.isKeyDown("ArrowLeft");
+    const moveRight = this.isKeyDown("KeyD") || this.isKeyDown("ArrowRight");
+    const moveUp = this.isKeyDown("KeyW") || this.isKeyDown("ArrowUp");
+    const moveDown = this.isKeyDown("KeyS") || this.isKeyDown("ArrowDown");
+    const jumpTriggered = this.isKeyJustPressed("Space") || this.isKeyJustPressed("KeyX") || this.isKeyJustPressed("KeyK");
+    const punchTriggered = this.isKeyJustPressed("KeyF") || this.isKeyJustPressed("KeyJ") || this.isKeyJustPressed("KeyZ");
+    const kickTriggered = this.isKeyJustPressed("KeyG") || this.isKeyJustPressed("KeyL");
+    const backupTriggered = this.isKeyJustPressed("KeyH") || this.isKeyJustPressed("KeyC") || this.isKeyJustPressed("KeyV") || this.isKeyJustPressed("KeyE");
+    this.p1PunchLight = false;
+    this.p1PunchHeavy = false;
+    this.p1KickLight = false;
+    this.p1KickHeavy = false;
+    this.p2PunchLight = false;
+    this.p2PunchHeavy = false;
+    this.p2KickLight = false;
+    this.p2KickHeavy = false;
+    return {
+      moveLeft,
+      moveRight,
+      moveUp,
+      moveDown,
+      jumpTriggered,
+      punchTriggered,
+      kickTriggered,
+      backupTriggered
+    };
+  }
   update() {
     this.prevCombinedKeys = /* @__PURE__ */ new Set([...this.activeKeys, ...this.activeVirtualKeys]);
   }
@@ -3984,6 +8306,265 @@ class InputManager {
     this.p2PunchHeavy = false;
     this.p2KickLight = false;
     this.p2KickHeavy = false;
+  }
+}
+
+class VFXManager {
+  scene;
+  projectiles = [];
+  particles = [];
+  particlePool = [];
+  flashOverlay = null;
+  container = null;
+  // Screen shake
+  shakeIntensity = 0;
+  shakeDecay = 0.9;
+  shakeOffset = new THREE.Vector2();
+  // Slow motion & Hit stop
+  slowMoTimer = 0;
+  slowMoFactor = 1;
+  hitStopTimer = 0;
+  constructor(scene) {
+    this.scene = scene;
+    this.flashOverlay = document.getElementById("fx-flash-overlay");
+    this.container = document.getElementById("game-container");
+    this.initParticlePool();
+  }
+  initParticlePool() {
+    const geo = new THREE.SphereGeometry(0.06, 6, 6);
+    const mat = new THREE.MeshBasicMaterial({ color: 16768324, transparent: true });
+    for (let i = 0; i < 140; i++) {
+      const mesh = new THREE.Mesh(geo, mat.clone());
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.particlePool.push(mesh);
+    }
+  }
+  triggerScreenShake(intensity) {
+    this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
+  }
+  triggerSlowMotion(factor = 0.28, duration = 0.85) {
+    this.slowMoFactor = factor;
+    this.slowMoTimer = duration;
+  }
+  triggerHitStop(duration = 0.05) {
+    this.hitStopTimer = Math.max(this.hitStopTimer, duration);
+  }
+  getEffectiveDt(dt) {
+    if (this.hitStopTimer > 0) {
+      return 1e-4;
+    }
+    if (this.slowMoTimer > 0) {
+      return dt * this.slowMoFactor;
+    }
+    return dt;
+  }
+  triggerImpactFlash(color = "white", durationMs = 60) {
+    if (!this.flashOverlay) return;
+    this.flashOverlay.style.backgroundColor = color;
+    this.flashOverlay.style.opacity = "0.40";
+    setTimeout(() => {
+      if (this.flashOverlay) {
+        this.flashOverlay.style.opacity = "0";
+      }
+    }, durationMs);
+  }
+  spawnHitSparks(position, colorHex = 16770560, count = 12) {
+    for (let i = 0; i < count; i++) {
+      let mesh = this.particlePool.find((p) => !p.visible);
+      if (!mesh) {
+        const geo = new THREE.SphereGeometry(0.06, 6, 6);
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true });
+        mesh = new THREE.Mesh(geo, mat);
+        this.scene.add(mesh);
+        this.particlePool.push(mesh);
+      }
+      mesh.visible = true;
+      mesh.material.color.setHex(colorHex);
+      mesh.material.opacity = 1;
+      mesh.position.copy(position);
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 2.5 + Math.random() * 5.5;
+      const vx = Math.cos(angle) * speed;
+      const vy = Math.sin(angle) * speed + 1.8;
+      this.particles.push({
+        mesh,
+        velocity: new THREE.Vector3(vx, vy, (Math.random() - 0.5) * 1.5),
+        life: 0,
+        maxLife: 0.25 + Math.random() * 0.22,
+        scaleDecay: true
+      });
+    }
+  }
+  spawnBlockEffect(position) {
+    this.spawnHitSparks(position, 54015, 14);
+  }
+  /**
+   * Character-Specific Special Attack Visual Effects
+   */
+  spawnSpecialEffect(type, position, facing, colorHex = 16347926) {
+    if (type === "fire_strike") {
+      for (let i = 0; i < 24; i++) {
+        const pColor = Math.random() > 0.3 ? 16347926 : 16436245;
+        this.spawnBurstParticle(position, pColor, facing * (3 + Math.random() * 6), (Math.random() - 0.5) * 4, 0.4);
+      }
+    } else if (type === "thunder_kick") {
+      for (let i = 0; i < 28; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const spd = 4 + Math.random() * 5;
+        this.spawnBurstParticle(position, 54015, Math.cos(angle) * spd, Math.sin(angle) * spd, 0.35);
+      }
+    } else if (type === "shadow_rush") {
+      for (let i = 0; i < 22; i++) {
+        const pColor = Math.random() > 0.4 ? 9133302 : 3223169;
+        this.spawnBurstParticle(position, pColor, -facing * (2 + Math.random() * 5), (Math.random() - 0.5) * 3, 0.45);
+      }
+    } else if (type === "phoenix_kick") {
+      for (let i = 0; i < 26; i++) {
+        const pColor = Math.random() > 0.5 ? 15680580 : 16436245;
+        this.spawnBurstParticle(position, pColor, (Math.random() - 0.5) * 3, 4 + Math.random() * 6, 0.5);
+      }
+    } else if (type === "dragon_spin") {
+      for (let i = 0; i < 30; i++) {
+        const angle = i / 30 * Math.PI * 2;
+        const spd = 5.5;
+        this.spawnBurstParticle(position, 14239471, Math.cos(angle) * spd, Math.sin(angle) * spd * 0.5, 0.4);
+      }
+    }
+  }
+  spawnBurstParticle(pos, colorHex, vx, vy, maxLife) {
+    let mesh = this.particlePool.find((p) => !p.visible);
+    if (!mesh) {
+      const geo = new THREE.SphereGeometry(0.07, 6, 6);
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true });
+      mesh = new THREE.Mesh(geo, mat);
+      this.scene.add(mesh);
+      this.particlePool.push(mesh);
+    }
+    mesh.visible = true;
+    mesh.material.color.setHex(colorHex);
+    mesh.material.opacity = 1;
+    mesh.position.copy(pos);
+    this.particles.push({
+      mesh,
+      velocity: new THREE.Vector3(vx, vy, (Math.random() - 0.5) * 1.5),
+      life: 0,
+      maxLife,
+      scaleDecay: true
+    });
+  }
+  spawnProjectile(ownerId, spawnPos, direction, damage, colorHex = 3718648, specialType = "fire_strike") {
+    const group = new THREE.Group();
+    group.position.copy(spawnPos);
+    group.position.z = 0;
+    const coreGeo = new THREE.SphereGeometry(0.32, 12, 12);
+    const coreMat = new THREE.MeshBasicMaterial({ color: 16777215 });
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    group.add(coreMesh);
+    const auraGeo = new THREE.SphereGeometry(0.54, 12, 12);
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.8,
+      wireframe: true
+    });
+    const auraMesh = new THREE.Mesh(auraGeo, auraMat);
+    group.add(auraMesh);
+    const light = new THREE.PointLight(colorHex, 2.2, 7);
+    group.add(light);
+    this.scene.add(group);
+    const speed = 15;
+    const projectile = {
+      mesh: group,
+      position: group.position,
+      velocity: new THREE.Vector3(direction * speed, 0, 0),
+      ownerId,
+      damage,
+      knockback: 8.5,
+      radius: 0.52,
+      lifeTime: 0,
+      maxLife: 2.2,
+      specialType
+    };
+    this.projectiles.push(projectile);
+  }
+  getProjectiles() {
+    return this.projectiles;
+  }
+  removeProjectile(projectile) {
+    const index = this.projectiles.indexOf(projectile);
+    if (index !== -1) {
+      this.projectiles.splice(index, 1);
+      this.scene.remove(projectile.mesh);
+    }
+  }
+  update(dt, camera) {
+    if (this.hitStopTimer > 0) {
+      this.hitStopTimer -= dt;
+    }
+    if (this.slowMoTimer > 0) {
+      this.slowMoTimer -= dt;
+      if (this.slowMoTimer <= 0) {
+        this.slowMoFactor = 1;
+      }
+    }
+    const effectiveDt = this.getEffectiveDt(dt);
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const proj = this.projectiles[i];
+      proj.lifeTime += effectiveDt;
+      proj.position.addScaledVector(proj.velocity, effectiveDt);
+      proj.mesh.position.copy(proj.position);
+      proj.mesh.rotation.z += effectiveDt * 12;
+      if (Math.random() < 0.45) {
+        this.spawnHitSparks(proj.position, 54015, 1);
+      }
+      if (proj.lifeTime >= proj.maxLife) {
+        this.removeProjectile(proj);
+      }
+    }
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        p.mesh.visible = false;
+        this.particles.splice(i, 1);
+        continue;
+      }
+      p.velocity.y -= 14 * dt;
+      p.mesh.position.addScaledVector(p.velocity, dt);
+      const alpha = 1 - p.life / p.maxLife;
+      p.mesh.material.opacity = alpha;
+      if (p.scaleDecay) {
+        p.mesh.scale.setScalar(alpha);
+      }
+    }
+    if (this.shakeIntensity > 5e-3) {
+      this.shakeOffset.x = (Math.random() * 2 - 1) * this.shakeIntensity;
+      this.shakeOffset.y = (Math.random() * 2 - 1) * this.shakeIntensity;
+      this.shakeIntensity *= this.shakeDecay;
+      if (this.container) {
+        this.container.style.transform = `translate(${this.shakeOffset.x * 28}px, ${this.shakeOffset.y * 28}px)`;
+      }
+    } else {
+      this.shakeIntensity = 0;
+      this.shakeOffset.set(0, 0);
+      if (this.container && this.container.style.transform !== "") {
+        this.container.style.transform = "translate(0px, 0px)";
+      }
+    }
+  }
+  clearAll() {
+    for (const proj of this.projectiles) {
+      this.scene.remove(proj.mesh);
+    }
+    this.projectiles = [];
+    for (const p of this.particles) {
+      p.mesh.visible = false;
+    }
+    this.particles = [];
+    this.slowMoTimer = 0;
+    this.slowMoFactor = 1;
+    this.hitStopTimer = 0;
   }
 }
 
@@ -4086,6 +8667,7 @@ function setupMockDOM() {
   });
   globalThis.document = {
     getElementById: (id) => elements[id] || createElement("div"),
+    querySelector: () => createElement("span"),
     createElement,
     addEventListener: () => {
     }
@@ -4321,4 +8903,692 @@ inputMgr.reset();
 const p1Cleared = inputMgr.getPlayer1Actions();
 const p2Cleared = inputMgr.getPlayer2Actions();
 assert(!p1Cleared.moveRight && !p2Cleared.moveLeft && !p2Cleared.block, "Reset clears all stuck virtual touch inputs");
+console.log("\n--- TEST 20: Shared 2D Articulated Rig Across All 5 Playable Fighters ---");
+const aynurP1 = new Fighter(1, CHARACTERS_REGISTRY["aynur"]);
+const tacirP2 = new Fighter(2, CHARACTERS_REGISTRY["tacir"]);
+const aynurGroup = aynurP1.root.getObjectByName("aynur_avatar_group");
+const aynurPlane = aynurGroup.getObjectByName("aynur_avatar_plane");
+const aynurRig = aynurGroup.getObjectByName("aynur_rig_group");
+const tacirRig = tacirP2.root.getObjectByName("aynur_rig_group");
+assert(!!aynurPlane && !!aynurRig, "Aynur has both resting avatar plane and 2D articulated rig group");
+assert(!!tacirRig && tacirRig.userData.fighterId === "tacir", "Tacir attaches his own data-driven 2D articulated rig group");
+for (const fighterKey of ["tacir", "farhad", "rufat", "sevil"]) {
+  const cfg = CHARACTERS_REGISTRY[fighterKey];
+  assert(
+    cfg.portraitPath === `/assets/characters/${fighterKey}/preview.webp` && cfg.previewImagePath === `/assets/characters/${fighterKey}/preview.webp` && cfg.gameplayAvatarPath === `/assets/characters/${fighterKey}/gameplay_side.png`,
+    `${cfg.name} preserves original portrait/select preview.webp and maps to side-facing gameplay_side.png`
+  );
+  const f = new Fighter(1, cfg);
+  const fGroup = f.root.getObjectByName("aynur_avatar_group");
+  const fPlane = fGroup.getObjectByName("aynur_avatar_plane");
+  const fRig = fGroup.getObjectByName("aynur_rig_group");
+  const fTurn = fGroup.getObjectByName("aynur_turn_front_mesh");
+  assert(!!fGroup && !!fPlane && !!fRig && !!fTurn, `${cfg.name} has complete 2D articulated rig & front-turn bridge hierarchy`);
+  assert(fRig.userData.fighterId === fighterKey && !!fRig.userData.motionProfile, `${cfg.name} loads dedicated rig config & personality motion profile`);
+  fRig.userData.rigReady = true;
+  fTurn.userData.frontReady = true;
+  f.anim.play("idle", true);
+  f.update(0.016, 12);
+  assert(fRig.visible && !fPlane.visible, `${cfg.name} articulated idle uses 2D rig`);
+  f.jump();
+  f.update(0.05, 12);
+  const fLeadThigh = fRig.getObjectByName("aynur_lead_thigh");
+  const fLeadShin = fRig.getObjectByName("aynur_lead_shin");
+  const fRearThigh = fRig.getObjectByName("aynur_rear_thigh");
+  assert(
+    fRig.visible && fLeadThigh.rotation.z > 0.15 && fLeadShin.rotation.z < -0.15,
+    `${cfg.name} jump uses articulated knee-tuck takeoff pose`
+  );
+  f.resetForRound(-2, 1);
+  f.move(1);
+  f.update(0.08, 12);
+  assert(
+    fRig.visible && Math.abs(fLeadThigh.rotation.z) > 0.05 && Math.sign(fLeadThigh.rotation.z) !== Math.sign(fRearThigh.rotation.z),
+    `${cfg.name} walk_forward articulates lead and rear legs in opposing stride`
+  );
+  f.move(-1);
+  f.update(0.08, 12);
+  const fLeadArm = fRig.getObjectByName("aynur_lead_upper_arm");
+  const fLeadForearm = fRig.getObjectByName("aynur_lead_forearm");
+  const fRearArm = fRig.getObjectByName("aynur_rear_upper_arm");
+  assert(
+    f.anim.getState() === "walk_backward" && fRig.visible && fLeadArm.rotation.z > 0.08,
+    `${cfg.name} walk_backward uses distinct guard-up defensive backpedal`
+  );
+  f.stopMoving();
+  f.punchLight();
+  f.update(0.09, 12);
+  assert(
+    f.anim.getActivePunchSide() === 0 && fLeadArm.rotation.z > 0.45 && fLeadForearm.rotation.z < -0.95,
+    `${cfg.name} 1st grounded punch extends lead arm`
+  );
+  assert(!f.punchLight(), `${cfg.name} rejects ignored punch input while already attacking`);
+  f.update(0.15, 12);
+  assert(f.punchLight(), `${cfg.name} accepts 2nd grounded punch`);
+  f.update(0.09, 12);
+  assert(
+    f.anim.getActivePunchSide() === 1 && fRearArm.rotation.z > 1.2,
+    `${cfg.name} 2nd grounded punch alternates to rear cross arm`
+  );
+  f.update(0.15, 12);
+  f.kickLight();
+  f.update(0.12, 12);
+  assert(
+    f.anim.getActiveKickSide() === 0 && fLeadThigh.rotation.z > 0.75,
+    `${cfg.name} 1st grounded kick extends lead leg`
+  );
+  f.update(0.2, 12);
+  assert(f.kickHeavy(), `${cfg.name} accepts 2nd grounded kick`);
+  f.update(0.18, 12);
+  assert(
+    f.anim.getActiveKickSide() === 1 && fRearThigh.rotation.z > 1,
+    `${cfg.name} 2nd grounded kick alternates to rear leg`
+  );
+  f.update(0.3, 12);
+  f.position.x = 2;
+  f.autoFaceOpponent(-1);
+  assert(f.facing === -1, `${cfg.name} logical facing flips immediately on cross-over`);
+  f.update(0.02, 12);
+  assert(f.anim.getTurnPhase() === "pivot_out" && Math.abs(f.anim.getVisualFacingScale()) >= 0.9, `${cfg.name} turn phase 1 pivots without edge-on squeeze`);
+  f.update(0.06, 12);
+  assert(f.anim.getTurnPhase() === "front_bridge" && fTurn.visible && Math.abs(f.anim.getVisualFacingScale()) >= 0.9, `${cfg.name} turn phase 2 shows authored front-facing bridge pose`);
+  f.update(0.1, 12);
+  assert(f.anim.getVisualFacingScale() === -1 && fGroup.scale.x < 0 && !fTurn.visible, `${cfg.name} settles cleanly into mirrored facing`);
+}
+aynurRig.userData.rigReady = true;
+aynurP1.anim.play("idle", true);
+aynurP1.update(0.016, 12);
+assert(aynurRig.visible && !aynurPlane.visible, "Aynur articulated idle uses 2D rig for seamless transitions");
+aynurP1.jump();
+aynurP1.update(0.05, 12);
+const leadThighJump = aynurRig.getObjectByName("aynur_lead_thigh");
+const leadShinJump = aynurRig.getObjectByName("aynur_lead_shin");
+assert(
+  aynurRig.visible && leadThighJump.rotation.z > 0.15 && leadShinJump.rotation.z < -0.15,
+  "Aynur jump uses articulated knee-tuck takeoff pose on 2D rig"
+);
+aynurP1.resetForRound(-2, 1);
+aynurP1.crouch(true);
+aynurP1.update(0.016, 12);
+assert(aynurPlane.visible && !aynurRig.visible, "Aynur unsupported state (crouch) falls back to original avatar plane");
+aynurP1.resetForRound(-2, 1);
+aynurP1.move(1);
+aynurP1.update(0.08, 12);
+const leadThigh = aynurRig.getObjectByName("aynur_lead_thigh");
+const rearThigh = aynurRig.getObjectByName("aynur_rear_thigh");
+assert(aynurRig.visible && !aynurPlane.visible, "Aynur walk_forward activates 2D articulated rig");
+assert(
+  Math.abs(leadThigh.rotation.z) > 0.05 && Math.sign(leadThigh.rotation.z) !== Math.sign(rearThigh.rotation.z),
+  "Aynur walk_forward articulates lead and rear legs in opposing stride"
+);
+aynurP1.move(-1);
+aynurP1.update(0.08, 12);
+assert(aynurRig.visible && Math.abs(leadThigh.rotation.z) > 0.05, "Aynur walk_backward articulates 2D rig");
+aynurP1.stopMoving();
+const leadUpperArm = aynurRig.getObjectByName("aynur_lead_upper_arm");
+const leadForearm = aynurRig.getObjectByName("aynur_lead_forearm");
+const rearUpperArm = aynurRig.getObjectByName("aynur_rear_upper_arm");
+aynurP1.punchLight();
+aynurP1.update(0.09, 12);
+assert(
+  aynurRig.visible && aynurP1.anim.getActivePunchSide() === 0 && leadUpperArm.rotation.z > 0.5 && leadForearm.rotation.z < -1 && aynurGroup.scale.x > 0,
+  "Aynur 1st grounded punch extends lead arm through damage window (facing right)"
+);
+assert(!aynurP1.punchLight(), "Ignored punch while already attacking is rejected");
+aynurP1.update(0.15, 12);
+assert(aynurP1.punchLight(), "2nd grounded punch accepted");
+aynurP1.update(0.09, 12);
+assert(
+  aynurP1.anim.getActivePunchSide() === 1 && rearUpperArm.rotation.z > 1.2,
+  "Aynur 2nd grounded punch alternates to rear cross arm extending toward target"
+);
+aynurP1.update(0.15, 12);
+const turnFrontMesh = aynurGroup.getObjectByName("aynur_turn_front_mesh");
+turnFrontMesh.userData.frontReady = true;
+aynurP1.position.x = 2;
+aynurP1.autoFaceOpponent(-1);
+assert(aynurP1.facing === -1, "Aynur logical facing flips immediately on cross-over");
+aynurP1.update(0.02, 12);
+assert(aynurP1.anim.getTurnPhase() === "pivot_out" && Math.abs(aynurP1.anim.getVisualFacingScale()) >= 0.9, "Turn phase 1 pivots without edge-on squeeze");
+aynurP1.update(0.06, 12);
+assert(aynurP1.anim.getTurnPhase() === "front_bridge" && turnFrontMesh.visible && Math.abs(aynurP1.anim.getVisualFacingScale()) >= 0.9, "Turn phase 2 shows authored front-facing bridge pose");
+aynurP1.update(0.1, 12);
+assert(aynurP1.anim.getVisualFacingScale() === -1 && aynurGroup.scale.x < 0 && !turnFrontMesh.visible, "Aynur settles cleanly into mirrored facing");
+aynurP1.move(1);
+aynurP1.update(0.08, 12);
+assert(
+  aynurP1.facing === -1 && aynurP1.anim.getState() === "walk_backward" && aynurRig.visible,
+  "Aynur backpedals while facing opponent and maintaining guard"
+);
+aynurP1.stopMoving();
+aynurP1.kickHeavy();
+aynurP1.update(0.18, 12);
+const leadShin = aynurRig.getObjectByName("aynur_lead_shin");
+assert(
+  aynurRig.visible && aynurP1.anim.getActiveKickSide() === 0 && leadThigh.rotation.z > 1 && leadShin.rotation.z > 0.15 && aynurGroup.scale.x < 0,
+  "Aynur 1st grounded kick extends lead leg through damage window (facing left)"
+);
+aynurP1.update(0.3, 12);
+assert(aynurP1.kickLight(), "2nd grounded kick accepted");
+aynurP1.update(0.12, 12);
+assert(
+  aynurP1.anim.getActiveKickSide() === 1 && rearThigh.rotation.z > 1,
+  "Aynur 2nd grounded kick alternates to rear leg extending toward target"
+);
+aynurP1.resetForRound(-2, 1);
+assert(aynurP1.anim.getActivePunchSide() === 0 && aynurP1.anim.getActiveKickSide() === 0, "Reset predictably resets punch and kick alternation");
+assert(
+  CHARACTERS_REGISTRY["aynur"].portraitPath === "/assets/characters/aynur/preview.webp" && CHARACTERS_REGISTRY["aynur"].previewImagePath === "/assets/characters/aynur/preview.webp" && CHARACTERS_REGISTRY["aynur"].gameplayAvatarPath === "/assets/characters/aynur/gameplay_side.png",
+  "Aynur keeps original portrait/select art while using side-facing gameplay art in-match"
+);
+console.log("\n--- TEST 21: Solo Career Mode ---");
+const careerScene = new THREE.Scene();
+const careerVfx = new VFXManager(careerScene);
+const careerAudio = new AudioManager();
+let lastCareerEnd = null;
+const career = new CareerMode(CHARACTERS_REGISTRY["aynur"], careerAudio, careerVfx, (status) => {
+  lastCareerEnd = status;
+});
+const emptyCareerActions = () => ({
+  moveLeft: false,
+  moveRight: false,
+  moveUp: false,
+  moveDown: false,
+  jumpTriggered: false,
+  punchTriggered: false,
+  kickTriggered: false,
+  backupTriggered: false
+});
+const startX = career.player.position.x;
+const startZ = career.playerZ;
+career.update(0.1, { ...emptyCareerActions(), moveRight: true, moveUp: true });
+assert(
+  career.player.position.x > startX && career.playerZ < startZ && career.player.isGrounded,
+  "Career supports diagonal X/Z floor movement without jumping on Up"
+);
+career.update(0.016, { ...emptyCareerActions(), jumpTriggered: true });
+assert(!career.player.isGrounded && career.player.velocity.y > 0, "Career separate Jump control launches player vertically");
+for (let i = 0; i < 40; i++) career.update(0.05, emptyCareerActions());
+assert(career.player.isGrounded, "Career player lands cleanly on ground");
+career.player.position.x = 8;
+career.playerZ = 0;
+career.update(0.05, emptyCareerActions());
+assert(career.waveActive && career.enemies.length === 2, "Wave 1 spawns and gates progress");
+assert(
+  career.enemies[0].mesh.getObjectByName("enemy_sprite")?.userData.artPath === "/assets/enemies/punk.png" && CareerMode.ENEMY_ART_PATHS.striker === "/assets/enemies/striker.png" && CareerMode.ENEMY_ART_PATHS.bruiser === "/assets/enemies/bruiser.png" && CareerMode.ENEMY_ART_PATHS.boss === "/assets/enemies/boss.png",
+  "All 4 Career enemy archetypes map to their intended /assets/enemies/*.png artwork"
+);
+const punk0 = career.enemies[0];
+const punk1 = career.enemies[1];
+assert(
+  !!punk0.punk3d && !!punk1.punk3d && punk0.punk3d !== punk1.punk3d && punk0.punk3d.mixer !== punk1.punk3d.mixer,
+  "Two normal spawned Wave 1 punks have independent Punk3DController and AnimationMixer instances"
+);
+const initialYaw0 = punk0.punk3d.currentYaw;
+career.player.position.x = punk0.x + 4;
+career.playerZ = 1.8;
+for (let i = 0; i < 6; i++) career.update(0.05, emptyCareerActions());
+assert(
+  punk0.punk3d.currentYaw !== initialYaw0 && punk0.punk3d.currentState === "walk",
+  "Wave 1 punk turns 3D body with real yaw toward horizontal/depth movement and plays walk state"
+);
+career.damageEnemy(punk0, 10, -2);
+assert(
+  punk0.punk3d.currentState === "hit" && punk1.punk3d.currentState !== "hit",
+  "Damaging one punk triggers its independent 3D hit reaction without affecting the second punk"
+);
+for (let i = 0; i < 8; i++) career.update(0.05, emptyCareerActions());
+career.player.position.x = 8;
+career.playerZ = 0;
+const targetEnemy = career.enemies[0];
+targetEnemy.x = career.player.position.x + 1;
+targetEnemy.z = 2;
+const hpBeforeDepthMiss = targetEnemy.hp;
+career.player.facing = 1;
+career.update(0.016, { ...emptyCareerActions(), punchTriggered: true });
+career.update(0.08, emptyCareerActions());
+assert(targetEnemy.hp === hpBeforeDepthMiss, "Depth-aware hit detection misses enemy on different Z-lane");
+for (let i = 0; i < 6; i++) career.update(0.05, emptyCareerActions());
+targetEnemy.x = career.player.position.x + 1;
+targetEnemy.z = career.playerZ;
+career.update(0.016, { ...emptyCareerActions(), punchTriggered: true });
+career.update(0.08, emptyCareerActions());
+assert(targetEnemy.hp < hpBeforeDepthMiss, "Depth-aware hit detection connects when aligned on Z-lane");
+for (let i = 0; i < 6; i++) career.update(0.05, emptyCareerActions());
+const crate1 = career.crates[0];
+career.player.position.x = crate1.x - 0.9;
+career.playerZ = crate1.z;
+career.player.facing = 1;
+career.update(0.016, { ...emptyCareerActions(), punchTriggered: true });
+career.update(0.08, emptyCareerActions());
+assert(crate1.broken && career.pickups.length === 1, "Breaking crate spawns weapon pickup");
+career.player.position.x = crate1.x;
+const careerRig = career.player.root.getObjectByName("aynur_rig_group");
+careerRig.userData.rigReady = true;
+career.update(0.05, emptyCareerActions());
+assert(career.weapon !== null && career.weapon.type === "pipe" && career.weapon.usesLeft === 5, "Player picks up limited-use Steel Pipe (5/5)");
+const heldWeaponMesh = career.player.root.getObjectByName("career_held_weapon");
+const weaponGripAnchor = careerRig.getObjectByName("aynur_weapon_grip");
+const leadForearmNode = careerRig.getObjectByName("aynur_lead_forearm");
+assert(
+  !!heldWeaponMesh && heldWeaponMesh.visible && heldWeaponMesh.parent === weaponGripAnchor && weaponGripAnchor.parent === leadForearmNode,
+  "Equipped Steel Pipe is bound directly to the animated lead hand grip anchor on the articulated forearm"
+);
+career.player.facing = -1;
+career.update(0.016, { ...emptyCareerActions(), punchTriggered: true });
+career.update(0.08, emptyCareerActions());
+assert(career.player.anim.getActivePunchSide() === 0, "1st armed punch swings weapon-carrying lead hand");
+for (let i = 0; i < 6; i++) career.update(0.05, emptyCareerActions());
+career.update(0.016, { ...emptyCareerActions(), punchTriggered: true });
+career.update(0.08, emptyCareerActions());
+assert(
+  career.player.anim.getActivePunchSide() === 0 && heldWeaponMesh.parent === weaponGripAnchor,
+  "2nd consecutive armed punch also swings weapon-carrying lead hand so weapon visually strikes"
+);
+for (let i = 0; i < 6; i++) career.update(0.05, emptyCareerActions());
+career.player.facing = 1;
+for (const fk of ["aynur", "tacir", "farhad", "rufat", "sevil"]) {
+  const testCareer = new CareerMode(CHARACTERS_REGISTRY[fk], careerAudio, careerVfx);
+  const fRig = testCareer.player.root.getObjectByName("aynur_rig_group");
+  fRig.userData.rigReady = true;
+  const fGrip = fRig.getObjectByName("aynur_weapon_grip");
+  const fForearm = fRig.getObjectByName("aynur_lead_forearm");
+  testCareer.weapon = { type: "pipe", usesLeft: 2, maxUses: 5 };
+  testCareer.update(0.016, emptyCareerActions());
+  const fHeld = testCareer.player.root.getObjectByName("career_held_weapon");
+  assert(
+    fHeld.visible && fHeld.parent === fGrip && fGrip.parent === fForearm && !!fHeld.getObjectByName("held_pipe_prop"),
+    `${CHARACTERS_REGISTRY[fk].name} binds Steel Pipe to animated lead hand grip anchor`
+  );
+  testCareer.weapon = { type: "knife", usesLeft: 1, maxUses: 4 };
+  testCareer.update(0.016, emptyCareerActions());
+  assert(
+    fHeld.visible && fHeld.parent === fGrip && !!fHeld.getObjectByName("held_knife_prop"),
+    `${CHARACTERS_REGISTRY[fk].name} swaps cleanly to Combat Knife on animated lead hand grip anchor with no duplicate prop`
+  );
+  const dummyEnemy = testCareer.enemies[0] || testCareer["createEnemy"]("e_break", "PUNK", "punk", testCareer.player.position.x + 0.9, 0);
+  if (!testCareer.enemies.includes(dummyEnemy)) testCareer.enemies.push(dummyEnemy);
+  dummyEnemy.x = testCareer.player.position.x + 0.9;
+  dummyEnemy.z = testCareer.playerZ;
+  testCareer.player.facing = 1;
+  testCareer.update(0.016, { ...emptyCareerActions(), punchTriggered: true });
+  testCareer.update(0.08, emptyCareerActions());
+  assert(
+    testCareer.weapon === null && !fHeld.visible && fHeld.children.length === 0 && !testCareer.player.forceLeadPunchHand,
+    `${CHARACTERS_REGISTRY[fk].name} removes held weapon prop cleanly on durability break and restores unarmed alternation`
+  );
+}
+const playerHpBeforeBackup = career.player.health;
+const enemyHpBeforeBackup = targetEnemy.hp;
+const called = career.triggerPoliceBackup();
+assert(called && career.backupCharges === 0 && career.officers.length === 2, "Police backup consumes 1 charge and spawns 2 allied officers");
+assert(!career.triggerPoliceBackup(), "Police backup cannot be called a second time in the same mission");
+for (let i = 0; i < 20; i++) career.update(0.05, emptyCareerActions());
+assert(targetEnemy.hp < enemyHpBeforeBackup, "Allied officers damage nearby enemy NPCs");
+assert(career.player.health <= playerHpBeforeBackup, "Player is never targeted by allied officers");
+for (let i = 0; i < 160; i++) career.update(0.05, emptyCareerActions());
+assert(career.backupActiveTimer === 0 && career.officers.length === 0, `Police backup expires and officers depart after ${CAREER_BACKUP_DURATION}s`);
+career.resetMission();
+assert(
+  career.score === 0 && career.backupCharges === 1 && career.officers.length === 0 && career.weapon === null && career.waveClearedCount === 0 && career.crates.every((c) => !c.broken) && career.status === "playing",
+  "Retry resets all Career state cleanly (score, backup charge, crates, weapon, waves)"
+);
+career.player.health = 0;
+career.update(0.05, emptyCareerActions());
+assert(career.status === "defeat" && lastCareerEnd === "defeat", "Career transitions cleanly to defeat when player HP reaches 0");
+console.log('\n--- TEST 22: Career Mission 2 ("Rail Yard Lockdown") & Unlock Persistence ---');
+CareerMode.resetProgress();
+assert(
+  !CareerMode.isMissionUnlocked("mission_2") && CareerMode.isMissionUnlocked("mission_1"),
+  "Mission 2 starts locked before Mission 1 is cleared while Mission 1 is unlocked"
+);
+assert(!CareerMode.loadProgress("not-valid-json{{{").mission2Unlocked, "Corrupted JSON storage falls back safely to locked default");
+assert(!CareerMode.loadProgress("null").mission2Unlocked, "Null JSON storage falls back safely to locked default");
+assert(CareerMode.loadProgress('{"m1Cleared":true}').mission2Unlocked, "Legacy m1Cleared object format unlocks Mission 2 safely");
+assert(CareerMode.loadProgress('{"clearedMissions":["mission_1"]}').mission2Unlocked, "Legacy clearedMissions array format unlocks Mission 2 safely");
+assert(CareerMode.loadProgress("true").mission2Unlocked, "Legacy boolean string format unlocks Mission 2 safely");
+const m1WinCareer = new CareerMode(CHARACTERS_REGISTRY["aynur"], careerAudio, careerVfx);
+m1WinCareer.waveClearedCount = CAREER_MISSIONS.mission_1.waves.length;
+m1WinCareer.update(0.05, emptyCareerActions());
+assert(
+  m1WinCareer.status === "victory" && CareerMode.isMissionUnlocked("mission_2") && CareerMode.loadProgress().mission1Cleared,
+  "Clearing Mission 1 automatically unlocks and persists Mission 2"
+);
+let m2EndStatus = null;
+const m2Career = new CareerMode(CHARACTERS_REGISTRY["aynur"], careerAudio, careerVfx, (st) => {
+  m2EndStatus = st;
+}, "mission_2");
+assert(
+  m2Career.missionId === "mission_2" && m2Career.missionDef.title === "RAIL YARD LOCKDOWN" && m2Career.missionDef.envTheme === "railyard" && m2Career.player.health === 100 && m2Career.weapon === null && m2Career.backupCharges === 1 && m2Career.score === 0 && m2Career.crates.length === 4,
+  'Mission 2 ("Rail Yard Lockdown") starts with fresh health, weapon, backup charge, score, and 4 rail-yard crates'
+);
+m2Career.player.position.x = 8;
+m2Career.update(0.05, emptyCareerActions());
+assert(
+  m2Career.waveActive && m2Career.enemies.length === 3 && m2Career.enemies.filter((e) => e.archetype === "punk" && !!e.punk3d).length === 2,
+  "Mission 2 Stage 1 spawns 3 enemies including two 3D skeletal animated punks"
+);
+for (const e of m2Career.enemies) m2Career.damageEnemy(e, 999, 1);
+for (let i = 0; i < 30; i++) m2Career.update(0.05, emptyCareerActions());
+assert(!m2Career.waveActive && m2Career.waveClearedCount === 1, "Mission 2 Stage 1 clears cleanly and unlocks Stage 2 gate");
+m2Career.player.position.x = 26;
+m2Career.update(0.05, emptyCareerActions());
+assert(
+  m2Career.waveActive && m2Career.enemies.length === 4,
+  "Mission 2 Stage 2 spawns 4 mixed depth-lane enemies"
+);
+for (const e of m2Career.enemies) m2Career.damageEnemy(e, 999, 1);
+for (let i = 0; i < 30; i++) m2Career.update(0.05, emptyCareerActions());
+assert(!m2Career.waveActive && m2Career.waveClearedCount === 2, "Mission 2 Stage 2 clears cleanly and unlocks Boss gate");
+m2Career.player.position.x = 44;
+m2Career.playerZ = 0;
+m2Career.update(0.05, emptyCareerActions());
+const warden = m2Career.enemies.find((e) => e.archetype === "boss_railyard");
+assert(
+  !!warden && warden.name === "WARDEN KROSS" && warden.maxHp === 220 && warden.mesh.getObjectByName("enemy_sprite")?.userData.artPath === "/assets/enemies/boss_railyard.png" && !!warden.mesh.getObjectByName("boss_windup_ring"),
+  "Mission 2 Boss Stage spawns Warden Kross with distinct boss_railyard.png art, 220 HP, and windup telegraph ring"
+);
+warden.x = m2Career.player.position.x + 1.2;
+warden.z = m2Career.playerZ;
+warden.attackCooldown = 0;
+m2Career.update(0.016, emptyCareerActions());
+m2Career.update(0.05, emptyCareerActions());
+const windupRing = warden.mesh.getObjectByName("boss_windup_ring");
+assert(
+  warden.isAttacking && warden.attackWindup > 0.14 && windupRing.visible,
+  "Warden Kross enters visually readable attack windup with floor telegraph ring"
+);
+for (let i = 0; i < 12; i++) m2Career.update(0.05, emptyCareerActions());
+assert(
+  !warden.isAttacking && warden.attackRecoveryTimer > 0 && !windupRing.visible,
+  "Warden Kross transitions into readable post-attack recovery window after swing"
+);
+m2Career.resetMission();
+assert(
+  m2Career.missionId === "mission_2" && m2Career.enemies.length === 0 && m2Career.pickups.length === 0 && m2Career.score === 0 && m2Career.waveClearedCount === 0,
+  "Mission 2 reset/retry restarts Mission 2 cleanly without leftover enemies or pickups"
+);
+for (let w = 0; w < CAREER_MISSIONS.mission_2.waves.length; w++) {
+  const waveDef = CAREER_MISSIONS.mission_2.waves[w];
+  m2Career.player.position.x = waveDef.triggerX + 0.5;
+  m2Career.update(0.05, emptyCareerActions());
+  for (const e of m2Career.enemies) m2Career.damageEnemy(e, 999, 1);
+  for (let i = 0; i < 30; i++) m2Career.update(0.05, emptyCareerActions());
+}
+assert(
+  m2Career.status === "victory" && m2EndStatus === "victory" && CareerMode.loadProgress().mission2Cleared,
+  "Clearing Mission 2 triggers victory and persists mission2Cleared state"
+);
+console.log("\n--- TEST 23: Intact Breakable Crate Collision & Edge Sliding (Mission 1 & Mission 2) ---");
+{
+  const sevilM2 = new CareerMode(CHARACTERS_REGISTRY["sevil"], careerAudio, careerVfx, void 0, "mission_2");
+  sevilM2.currentWaveIdx = 2;
+  sevilM2.waveClearedCount = 2;
+  sevilM2.scrollMinX = 19.5;
+  sevilM2.scrollMaxX = 56.5;
+  const bossCrate = sevilM2.crates.find((c) => c.id === "ry_crate_4");
+  const extX = bossCrate.halfX + sevilM2.player.hurtboxRadius;
+  const extZ = bossCrate.halfZ + CAREER_FIGHTER_CRATE_DEPTH_RADIUS;
+  sevilM2.player.position.x = bossCrate.x - extX - 0.35;
+  sevilM2.playerZ = bossCrate.z;
+  for (let i = 0; i < 12; i++) {
+    sevilM2.update(0.03, { ...emptyCareerActions(), moveRight: true });
+  }
+  assert(
+    Math.abs(sevilM2.player.position.x - (bossCrate.x - extX)) < 5e-3 && Math.abs(sevilM2.playerZ - bossCrate.z) < 5e-3,
+    "Sevil is blocked at left collision boundary of intact ry_crate_4 near Mission 2 boss section"
+  );
+  sevilM2.player.position.x = bossCrate.x + extX + 0.35;
+  sevilM2.playerZ = bossCrate.z;
+  for (let i = 0; i < 12; i++) {
+    sevilM2.update(0.03, { ...emptyCareerActions(), moveLeft: true });
+  }
+  assert(
+    Math.abs(sevilM2.player.position.x - (bossCrate.x + extX)) < 5e-3,
+    "Sevil is blocked at right collision boundary of intact ry_crate_4"
+  );
+  sevilM2.player.position.x = bossCrate.x;
+  sevilM2.playerZ = bossCrate.z - extZ - 0.3;
+  for (let i = 0; i < 12; i++) {
+    sevilM2.update(0.03, { ...emptyCareerActions(), moveDown: true });
+  }
+  assert(
+    Math.abs(sevilM2.playerZ - (bossCrate.z - extZ)) < 5e-3 && sevilM2.player.root.position.z < bossCrate.z - bossCrate.halfZ,
+    "Sevil is blocked at back (-Z) boundary of ry_crate_4 and remains visually behind crate depth plane"
+  );
+  sevilM2.player.position.x = bossCrate.x;
+  sevilM2.playerZ = bossCrate.z + extZ + 0.25;
+  for (let i = 0; i < 12; i++) {
+    sevilM2.update(0.03, { ...emptyCareerActions(), moveUp: true });
+  }
+  assert(
+    Math.abs(sevilM2.playerZ - (bossCrate.z + extZ)) < 5e-3 && sevilM2.player.root.position.z > bossCrate.z + bossCrate.halfZ,
+    "Sevil is blocked at front (+Z) boundary of ry_crate_4 and remains visually in front of crate depth plane"
+  );
+  sevilM2.player.position.x = bossCrate.x - extX - 0.1;
+  sevilM2.playerZ = bossCrate.z;
+  for (let i = 0; i < 35; i++) {
+    sevilM2.update(0.03, { ...emptyCareerActions(), moveRight: true, moveUp: true });
+  }
+  assert(
+    sevilM2.playerZ <= bossCrate.z - extZ + 1e-3 && sevilM2.player.position.x > bossCrate.x,
+    "Diagonal Right+Up input against left crate face slides smoothly along vertical edge and passes behind crate"
+  );
+  sevilM2.player.position.x = bossCrate.x - 0.4;
+  sevilM2.playerZ = bossCrate.z - extZ - 0.05;
+  for (let i = 0; i < 25; i++) {
+    sevilM2.update(0.03, { ...emptyCareerActions(), moveRight: true, moveDown: true });
+  }
+  assert(
+    sevilM2.player.position.x > bossCrate.x + extX,
+    "Diagonal Right+Down input against back crate face slides smoothly along horizontal edge until clearing right corner"
+  );
+  sevilM2.player.position.x = bossCrate.x - extX - 0.2;
+  sevilM2.playerZ = bossCrate.z;
+  sevilM2.update(0.45, { ...emptyCareerActions(), moveRight: true });
+  assert(
+    Math.abs(sevilM2.player.position.x - (bossCrate.x - extX)) < 5e-3,
+    "Low frame rate (dt=0.45s) step cannot tunnel through intact crate"
+  );
+  sevilM2.player.position.x = bossCrate.x - extX - 0.05;
+  sevilM2.playerZ = bossCrate.z;
+  sevilM2.update(0.016, { ...emptyCareerActions(), jumpTriggered: true });
+  for (let i = 0; i < 8; i++) {
+    sevilM2.update(0.03, { ...emptyCareerActions(), moveRight: true });
+  }
+  for (let i = 0; i < 25; i++) {
+    sevilM2.update(0.03, emptyCareerActions());
+  }
+  const outsideAfterLanding = Math.abs(sevilM2.player.position.x - bossCrate.x) >= extX - 5e-3 || Math.abs(sevilM2.playerZ - bossCrate.z) >= extZ - 5e-3;
+  assert(
+    sevilM2.player.isGrounded && outsideAfterLanding,
+    "Jumping and landing on top of intact crate ejects fighter cleanly to outer boundary without leaving fighter stuck"
+  );
+  sevilM2.waveActive = false;
+  sevilM2.enemies = [];
+  sevilM2.player.isHitStunned = false;
+  sevilM2.player.hitStunTimer = 0;
+  sevilM2.player.position.x = bossCrate.x - extX;
+  sevilM2.playerZ = bossCrate.z;
+  sevilM2.player.facing = 1;
+  sevilM2.update(0.016, { ...emptyCareerActions(), punchTriggered: true });
+  sevilM2.update(0.08, emptyCareerActions());
+  assert(
+    bossCrate.broken && sevilM2.pickups.some((p) => p.id === "pickup_ry_crate_4"),
+    "Crate is hittable and breaks from immediately outside its collision boundary"
+  );
+  for (let i = 0; i < 6; i++) sevilM2.update(0.03, emptyCareerActions());
+  for (let i = 0; i < 15; i++) {
+    sevilM2.update(0.03, { ...emptyCareerActions(), moveRight: true });
+  }
+  assert(
+    sevilM2.player.position.x > bossCrate.x && sevilM2.weapon !== null && sevilM2.weapon.type === "knife",
+    "Broken crate removes collision blocking immediately and allows walking over and collecting dropped weapon pickup"
+  );
+  const m1CrateCareer = new CareerMode(CHARACTERS_REGISTRY["aynur"], careerAudio, careerVfx, void 0, "mission_1");
+  const m1Crate1 = m1CrateCareer.crates[0];
+  const m1ExtX = m1Crate1.halfX + m1CrateCareer.player.hurtboxRadius;
+  m1CrateCareer.player.position.x = m1Crate1.x - m1ExtX - 0.25;
+  m1CrateCareer.playerZ = m1Crate1.z;
+  for (let i = 0; i < 10; i++) {
+    m1CrateCareer.update(0.03, { ...emptyCareerActions(), moveRight: true });
+  }
+  assert(
+    Math.abs(m1CrateCareer.player.position.x - (m1Crate1.x - m1ExtX)) < 5e-3,
+    "Mission 1 intact crate blocks grounded fighter movement at collision boundary"
+  );
+  m1CrateCareer.player.facing = 1;
+  m1CrateCareer.update(0.016, { ...emptyCareerActions(), punchTriggered: true });
+  m1CrateCareer.update(0.08, emptyCareerActions());
+  assert(m1Crate1.broken, "Mission 1 crate breaks from immediately outside collision boundary");
+  m1CrateCareer.resetMission();
+  const m1Crate1AfterReset = m1CrateCareer.crates[0];
+  m1CrateCareer.player.position.x = m1Crate1AfterReset.x - m1ExtX - 0.25;
+  m1CrateCareer.playerZ = m1Crate1AfterReset.z;
+  for (let i = 0; i < 10; i++) {
+    m1CrateCareer.update(0.03, { ...emptyCareerActions(), moveRight: true });
+  }
+  assert(
+    !m1Crate1AfterReset.broken && Math.abs(m1CrateCareer.player.position.x - (m1Crate1AfterReset.x - m1ExtX)) < 5e-3,
+    "Mission restart restores intact crate and collision blocking"
+  );
+}
+console.log("\n--- TEST 24: Enemy Crate Footprint Collision, Detour Steering & No Attack Through Crate ---");
+{
+  const isEnemyInsideCrate = (e, c) => {
+    if (c.broken) return false;
+    return Math.abs(e.x - c.x) < c.halfX + e.radiusX - 1e-4 && Math.abs(e.z - c.z) < c.halfZ + e.radiusZ - 1e-4;
+  };
+  const m1EnemyCareer = new CareerMode(CHARACTERS_REGISTRY["aynur"], careerAudio, careerVfx, void 0, "mission_1");
+  const m1Crate = m1EnemyCareer.crates[0];
+  const pExtX = m1Crate.halfX + m1EnemyCareer.player.hurtboxRadius;
+  m1EnemyCareer.player.position.x = m1Crate.x - pExtX;
+  m1EnemyCareer.playerZ = m1Crate.z;
+  m1EnemyCareer.update(0.016, emptyCareerActions());
+  assert(m1EnemyCareer.waveActive && m1EnemyCareer.enemies.length === 2, "Mission 1 Wave 1 spawns normal enemies");
+  const raven = m1EnemyCareer.enemies[0];
+  const vex = m1EnemyCareer.enemies[1];
+  vex.x = 18;
+  vex.z = 1.5;
+  vex.speed = 0;
+  const eExtX = m1Crate.halfX + raven.radiusX;
+  m1Crate.halfZ + raven.radiusZ;
+  raven.x = m1Crate.x + eExtX + 0.05;
+  raven.z = m1Crate.z;
+  raven.attackCooldown = 0;
+  raven.attackRange = 2.2;
+  assert(
+    m1EnemyCareer.isCrateBetweenEnemyAndPlayer(raven),
+    "Intact crate between enemy and player is detected as separating them"
+  );
+  m1EnemyCareer.update(0.03, emptyCareerActions());
+  assert(
+    !raven.isAttacking && !isEnemyInsideCrate(raven, m1Crate),
+    "Enemy does not start an attack through an intact crate that separates it from the player"
+  );
+  raven.attackRange = 1.35;
+  raven.x = m1Crate.x + eExtX + 0.12;
+  raven.z = m1Crate.z;
+  m1EnemyCareer.damageEnemy(raven, 5, -6);
+  for (let i = 0; i < 12; i++) {
+    m1EnemyCareer.update(0.03, emptyCareerActions());
+    assert(
+      !isEnemyInsideCrate(raven, m1Crate),
+      "Knockback into intact crate clamps enemy at crate boundary without penetrating"
+    );
+  }
+  raven.hitStunTimer = 0;
+  raven.vx = 0;
+  raven.x = m1Crate.x + eExtX + 0.02;
+  raven.z = m1Crate.z;
+  vex.x = raven.x + 0.15;
+  vex.z = m1Crate.z;
+  m1EnemyCareer.update(0.03, emptyCareerActions());
+  assert(
+    !isEnemyInsideCrate(raven, m1Crate) && !isEnemyInsideCrate(vex, m1Crate),
+    "Enemy-enemy soft separation never pushes grounded enemy into an intact crate"
+  );
+  vex.x = 18;
+  vex.z = 1.5;
+  raven.x = m1Crate.x + eExtX + 0.6;
+  raven.z = m1Crate.z;
+  raven.detourCrateId = null;
+  raven.detourDirZ = 0;
+  let detourDirFlips = 0;
+  let lastDetourDir = 0;
+  let penetratedDuringDetour = false;
+  for (let i = 0; i < 65; i++) {
+    m1EnemyCareer.update(0.03, emptyCareerActions());
+    if (isEnemyInsideCrate(raven, m1Crate)) {
+      penetratedDuringDetour = true;
+    }
+    if (raven.detourDirZ !== 0) {
+      if (lastDetourDir !== 0 && raven.detourDirZ !== lastDetourDir) {
+        detourDirFlips++;
+      }
+      lastDetourDir = raven.detourDirZ;
+    }
+  }
+  assert(
+    !penetratedDuringDetour && detourDirFlips === 0 && raven.x <= m1Crate.x - eExtX + 0.05 && Math.hypot(raven.x - m1EnemyCareer.player.position.x, raven.z - m1EnemyCareer.playerZ) <= raven.attackRange,
+    "Mission 1 enemy smoothly detours around intact crate gap without penetration or direction jitter and reaches player"
+  );
+  const m2EnemyCareer = new CareerMode(CHARACTERS_REGISTRY["sevil"], careerAudio, careerVfx, void 0, "mission_2");
+  const ryCrate1 = m2EnemyCareer.crates[0];
+  const ryPlayerExtX = ryCrate1.halfX + m2EnemyCareer.player.hurtboxRadius;
+  m2EnemyCareer.player.position.x = ryCrate1.x - ryPlayerExtX;
+  m2EnemyCareer.playerZ = ryCrate1.z;
+  m2EnemyCareer.update(0.016, emptyCareerActions());
+  assert(m2EnemyCareer.waveActive && m2EnemyCareer.enemies.length === 3, "Mission 2 Stage 1 spawns normal enemies");
+  const spark = m2EnemyCareer.enemies[0];
+  const axle = m2EnemyCareer.enemies.find((e) => e.archetype === "striker");
+  for (const other of m2EnemyCareer.enemies) {
+    if (other !== spark && other !== axle) {
+      other.x = 18.2;
+      other.z = 1.6;
+      other.speed = 0;
+    }
+  }
+  const sparkExtX = ryCrate1.halfX + spark.radiusX;
+  spark.x = ryCrate1.x + sparkExtX + 0.5;
+  spark.z = ryCrate1.z;
+  axle.x = ryCrate1.x + (ryCrate1.halfX + axle.radiusX) + 0.8;
+  axle.z = ryCrate1.z - 0.25;
+  for (let i = 0; i < 10; i++) {
+    m2EnemyCareer.update(0.03, emptyCareerActions());
+    assert(
+      !isEnemyInsideCrate(spark, ryCrate1) && !isEnemyInsideCrate(axle, ryCrate1),
+      "Mission 2 3D punk and 2D striker respect intact crate footprint during direct and diagonal approach"
+    );
+  }
+  assert(
+    spark.detourCrateId === ryCrate1.id,
+    "Mission 2 enemy actively enters detour state when intact ry_crate_1 blocks chase"
+  );
+  spark.x = ryCrate1.x + sparkExtX + 0.35;
+  spark.z = ryCrate1.z;
+  m2EnemyCareer.player.facing = 1;
+  m2EnemyCareer.update(0.016, { ...emptyCareerActions(), punchTriggered: true });
+  m2EnemyCareer.update(0.08, emptyCareerActions());
+  assert(ryCrate1.broken, "Player breaks ry_crate_1 from left collision boundary");
+  for (let i = 0; i < 15; i++) {
+    m2EnemyCareer.update(0.03, emptyCareerActions());
+  }
+  assert(
+    spark.detourCrateId === null && spark.x < ryCrate1.x + 0.3 && Math.abs(spark.z - ryCrate1.z) < 0.15,
+    "When crate breaks, enemy immediately clears detour state and resumes direct pursuit across former crate footprint"
+  );
+  m2EnemyCareer.resetMission();
+  const ryCrate1Reset = m2EnemyCareer.crates[0];
+  m2EnemyCareer.player.position.x = ryCrate1Reset.x - ryPlayerExtX;
+  m2EnemyCareer.playerZ = ryCrate1Reset.z;
+  m2EnemyCareer.update(0.016, emptyCareerActions());
+  const sparkReset = m2EnemyCareer.enemies[0];
+  sparkReset.x = ryCrate1Reset.x + (ryCrate1Reset.halfX + sparkReset.radiusX) + 0.15;
+  sparkReset.z = ryCrate1Reset.z;
+  for (let i = 0; i < 8; i++) {
+    m2EnemyCareer.update(0.03, emptyCareerActions());
+    assert(!isEnemyInsideCrate(sparkReset, ryCrate1Reset), "After mission restart, intact crate blocks enemy movement again");
+  }
+}
 console.log("\n🎉 ALL STEP 2 TESTS PASSED SUCCESSFULLY! 100% SPEC COMPLIANCE.\n");

@@ -47,7 +47,11 @@
 
           <div class="menu-buttons">
             <button id="btn-start" class="arcade-btn btn-primary">
-              <span class="btn-text">START GAME</span>
+              <span class="btn-text">START GAME (VERSUS)</span>
+              <span class="btn-glow"></span>
+            </button>
+            <button id="btn-career" class="arcade-btn btn-career-primary">
+              <span class="btn-text">CAREER MODE (SOLO)</span>
               <span class="btn-glow"></span>
             </button>
             <button id="btn-controls" class="arcade-btn btn-secondary">
@@ -339,12 +343,12 @@
         <!-- Combo Counters Overlay -->
         <div class="hud-combos">
           <div class="combo-badge hidden" id="hud-p1-combo">
-            <span class="combo-count" id="hud-p1-combo-count">2 HITS</span>
-            <span class="combo-name" id="hud-p1-combo-name">TRIPLE STRIKE</span>
+            <span class="combo-count" id="hud-p1-combo-count"></span>
+            <span class="combo-name" id="hud-p1-combo-name"></span>
           </div>
           <div class="combo-badge p2-combo hidden" id="hud-p2-combo">
-            <span class="combo-count" id="hud-p2-combo-count">2 HITS</span>
-            <span class="combo-name" id="hud-p2-combo-name">TRIPLE STRIKE</span>
+            <span class="combo-count" id="hud-p2-combo-count"></span>
+            <span class="combo-name" id="hud-p2-combo-name"></span>
           </div>
         </div>
 
@@ -444,6 +448,171 @@
           <button id="btn-rotate-dismiss" class="arcade-btn btn-secondary rotate-dismiss-btn" type="button">
             CONTINUE IN PORTRAIT
           </button>
+        </div>
+      </div>
+
+      <!-- ================= SOLO CAREER FIGHTER SELECT ================= -->
+      <div id="career-select-screen" class="screen-view hidden">
+        <div class="select-backdrop"></div>
+        <div class="career-select-wrap">
+          <div class="career-select-header">
+            <span class="career-pill">SOLO STREET MISSION</span>
+            <h2>CHOOSE FIGHTER &amp; MISSION</h2>
+            <p id="career-select-sub" class="career-select-sub">Clear 3 street waves and defeat Syndicate Enforcer Viktor Kane. Smash crates for Pipe/Knife pickups and call Police Backup once per mission.</p>
+          </div>
+
+          <div id="career-mission-grid" class="career-mission-grid">
+            <button type="button" id="career-mission-card-mission_1" class="career-mission-card selected" data-mission="mission_1">
+              <div class="career-mission-top">
+                <span class="career-mission-num">MISSION 1</span>
+                <span id="career-mission-status-mission_1" class="career-mission-badge unlocked">UNLOCKED</span>
+              </div>
+              <div class="career-mission-title">NEON STREET SWEEP</div>
+              <div class="career-mission-sub">4 Waves &bull; Boss: Viktor Kane</div>
+            </button>
+            <button type="button" id="career-mission-card-mission_2" class="career-mission-card locked" data-mission="mission_2">
+              <div class="career-mission-top">
+                <span class="career-mission-num">MISSION 2</span>
+                <span id="career-mission-status-mission_2" class="career-mission-badge locked">🔒 CLEAR MISSION 1</span>
+              </div>
+              <div class="career-mission-title">RAIL YARD LOCKDOWN</div>
+              <div class="career-mission-sub">3 Stages &bull; Boss: Warden Kross</div>
+            </button>
+          </div>
+
+          <div class="career-select-body">
+            <div id="career-fighter-grid" class="career-fighter-grid"></div>
+            <div class="career-preview-card">
+              <img id="career-preview-img" class="career-preview-img" src="/assets/characters/aynur/preview.webp" alt="Selected Fighter" />
+              <div class="career-preview-meta">
+                <h3 id="career-preview-name">AYNUR</h3>
+                <div id="career-preview-title" class="career-preview-title">PHOENIX STRIKER</div>
+                <p id="career-preview-bio" class="career-preview-bio"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="career-select-actions">
+            <button id="btn-career-deploy" class="arcade-btn btn-career-primary">
+              <span class="btn-text">DEPLOY TO STREET</span>
+              <span class="btn-glow"></span>
+            </button>
+            <button id="btn-career-back" class="arcade-btn btn-secondary">
+              <span class="btn-text">BACK TO MENU</span>
+              <span class="btn-glow"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= CAREER MODE HUD ================= -->
+      <div id="career-hud" class="screen-view hidden">
+        <div class="career-hud-top">
+          <!-- Left: Fighter HP, Weapon & Police Backup -->
+          <div class="career-hud-left">
+            <div class="career-fighter-row">
+              <span class="hud-p-tag p1-tag">SOLO</span>
+              <span id="career-hud-name" class="fighter-hud-name">AYNUR</span>
+              <span id="career-hud-hp-text" class="career-hp-num">100 / 100</span>
+            </div>
+            <div class="health-bar-outer p1-bar">
+              <div id="career-hud-hp-fill" class="health-fill" style="width: 100%;"></div>
+            </div>
+            <div class="career-status-pills">
+              <span id="career-weapon-pill" class="career-pill-badge weapon-unarmed">WEAPON: UNARMED</span>
+              <span id="career-backup-pill" class="career-pill-badge backup-ready">POLICE BACKUP: READY [1/1] (H)</span>
+            </div>
+          </div>
+
+          <!-- Center: Wave & Score -->
+          <div class="career-hud-center">
+            <div id="career-wave-label" class="career-wave-label">WAVE 1 • ALLEY AMBUSH</div>
+            <div id="career-score-val" class="career-score-val">SCORE 00000</div>
+            <div id="career-go-banner" class="career-go-banner hidden">GO ▶</div>
+          </div>
+
+          <!-- Right: Boss Bar (only visible during Boss encounter) -->
+          <div class="career-hud-right">
+            <div id="career-boss-bar" class="career-boss-bar hidden">
+              <div class="career-boss-header">
+                <span class="boss-tag">BOSS</span>
+                <span id="career-boss-name">VIKTOR KANE</span>
+                <span id="career-boss-hp-text">180 / 180</span>
+              </div>
+              <div class="health-bar-outer p2-bar">
+                <div id="career-boss-hp-fill" class="health-fill" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Solo Career Touch Controls -->
+        <div id="career-touch-layer" class="touch-controls-layer hidden" aria-label="Career Touch Controls">
+          <div class="touch-pad touch-pad-p1" data-player="career-move">
+            <div class="touch-pad-label p1-pad-label">MOVE</div>
+            <div class="touch-pad-clusters">
+              <div class="touch-dpad">
+                <button type="button" class="touch-btn touch-dir touch-up" data-key="KeyW" aria-label="Move Up">▲</button>
+                <div class="touch-dpad-mid">
+                  <button type="button" class="touch-btn touch-dir touch-left" data-key="KeyA" aria-label="Move Left">◀</button>
+                  <button type="button" class="touch-btn touch-dir touch-right" data-key="KeyD" aria-label="Move Right">▶</button>
+                </div>
+                <button type="button" class="touch-btn touch-dir touch-down" data-key="KeyS" aria-label="Move Down">▼</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="touch-pad touch-pad-p2" data-player="career-act">
+            <div class="touch-pad-label p2-pad-label">COMBAT</div>
+            <div class="touch-pad-clusters">
+              <div class="touch-actions">
+                <button type="button" id="career-touch-backup" class="touch-btn touch-act touch-special" data-key="KeyH" aria-label="Call Police Backup">911</button>
+                <button type="button" class="touch-btn touch-act touch-block" data-key="Space" aria-label="Jump">JMP</button>
+                <button type="button" class="touch-btn touch-act touch-kick" data-key="KeyG" aria-label="Kick">K</button>
+                <button type="button" class="touch-btn touch-act touch-punch" data-key="KeyF" aria-label="Punch or Pickup">P</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-controls-helper">
+          <span><strong style="color:#38bdf8;">CAREER:</strong> WASD / Arrows: Move (4-Way + Diagonal) &bull; Space/X: Jump &bull; F/J/Z: Punch/Pickup &bull; G/L: Kick &bull; H/C: Police Backup</span>
+        </div>
+      </div>
+
+      <!-- ================= CAREER RESULT SCREEN (CLEAR / DEFEAT) ================= -->
+      <div id="career-result-screen" class="screen-view hidden">
+        <div class="victory-backdrop"></div>
+        <div class="victory-card">
+          <div class="victory-badge" id="career-res-badge">MISSION CLEAR</div>
+          <h1 class="victory-winner-text" id="career-res-title">STREETS SECURED!</h1>
+          <div class="victory-character-highlight">
+            <span class="vic-char-label">AGENT</span>
+            <div class="vic-char-name" id="career-res-fighter">AYNUR</div>
+          </div>
+          <div class="victory-stats-summary">
+            <div class="stat-item"><span class="stat-label">FINAL SCORE</span><span class="stat-value" id="career-res-score">0</span></div>
+            <div class="stat-item"><span class="stat-label">ENEMIES KO'D</span><span class="stat-value" id="career-res-kos">0</span></div>
+            <div class="stat-item"><span class="stat-label">WAVE REACHED</span><span class="stat-value" id="career-res-wave">1 / 4</span></div>
+          </div>
+          <div class="victory-actions">
+            <button id="btn-career-continue-m2" class="arcade-btn btn-career-primary hidden">
+              <span class="btn-text">CONTINUE TO MISSION 2</span>
+              <span class="btn-glow"></span>
+            </button>
+            <button id="btn-career-retry" class="arcade-btn btn-primary">
+              <span class="btn-text">RETRY MISSION</span>
+              <span class="btn-glow"></span>
+            </button>
+            <button id="btn-career-change-fighter" class="arcade-btn btn-secondary">
+              <span class="btn-text">CHANGE FIGHTER</span>
+              <span class="btn-glow"></span>
+            </button>
+            <button id="btn-career-main-menu" class="arcade-btn btn-secondary">
+              <span class="btn-text">MAIN MENU</span>
+              <span class="btn-glow"></span>
+            </button>
+          </div>
         </div>
       </div>
 

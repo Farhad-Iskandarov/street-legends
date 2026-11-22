@@ -2,6 +2,7 @@ import { CHARACTER_LIST, CharacterConfig } from '../characters/CharacterConfig';
 import { ARENA_LIST, ArenaId } from '../scenes/FightingArena';
 import { AudioManager } from '../game/AudioManager';
 import { CharacterPreviewRenderer } from './CharacterPreviewRenderer';
+import { CareerHUDState, CareerMissionId, CAREER_MISSIONS, CareerMode } from '../game/CareerMode';
 
 export interface UIEventListeners {
   onStartClicked: () => void;
@@ -16,6 +17,12 @@ export interface UIEventListeners {
   onPauseRestart?: () => void;
   onTouchToggle?: () => void;
   onRotateDismiss?: () => void;
+  onCareerClicked?: () => void;
+  onCareerDeploy?: (charConfig: CharacterConfig, missionId: CareerMissionId) => void;
+  onCareerContinueNextMission?: () => void;
+  onCareerRetry?: () => void;
+  onCareerChangeFighter?: () => void;
+  onCareerMainMenu?: () => void;
 }
 
 export class UIManager {
@@ -32,6 +39,13 @@ export class UIManager {
   private victoryEl = document.getElementById('victory-screen')!;
   private pauseModalEl = document.getElementById('pause-modal');
   private rotateOverlayEl = document.getElementById('rotate-overlay');
+
+  // Career Mode Screen & HUD Elements
+  private careerSelectEl = document.getElementById('career-select-screen');
+  private careerHudEl = document.getElementById('career-hud');
+  private careerResultEl = document.getElementById('career-result-screen');
+  public careerSelectIndex: number = 3; // Default to Aynur in solo Career select
+  public careerMissionId: CareerMissionId = 'mission_1';
 
   // Top Nav Controls
   private pauseBtn = document.getElementById('btn-pause');
@@ -115,7 +129,9 @@ export class UIManager {
     this.init3DPreviews();
     this.renderCharacterCards();
     this.renderArenaCards();
+    this.renderCareerFighterCards();
     this.updateCharacterSelectionUI();
+    this.updateCareerSelectionUI();
   }
 
   private init3DPreviews(): void {
@@ -141,6 +157,61 @@ export class UIManager {
     btnStart.addEventListener('click', () => {
       this.audio.playMenuSelect();
       this.listeners.onStartClicked();
+    });
+
+    const btnCareer = document.getElementById('btn-career');
+    btnCareer?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCareerClicked?.();
+    });
+
+    document.getElementById('btn-career-deploy')?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      const chosen = CHARACTER_LIST[this.careerSelectIndex] || CHARACTER_LIST[0];
+      const missionToDeploy: CareerMissionId = CareerMode.isMissionUnlocked(this.careerMissionId)
+        ? this.careerMissionId
+        : 'mission_1';
+      this.listeners.onCareerDeploy?.(chosen, missionToDeploy);
+    });
+
+    document.getElementById('career-mission-card-mission_1')?.addEventListener('click', () => {
+      this.careerMissionId = 'mission_1';
+      this.audio.playMenuHover();
+      this.updateCareerSelectionUI();
+    });
+
+    document.getElementById('career-mission-card-mission_2')?.addEventListener('click', () => {
+      if (!CareerMode.isMissionUnlocked('mission_2')) {
+        return;
+      }
+      this.careerMissionId = 'mission_2';
+      this.audio.playMenuHover();
+      this.updateCareerSelectionUI();
+    });
+
+    document.getElementById('btn-career-continue-m2')?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCareerContinueNextMission?.();
+    });
+
+    document.getElementById('btn-career-back')?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCareerMainMenu?.();
+    });
+
+    document.getElementById('btn-career-retry')?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCareerRetry?.();
+    });
+
+    document.getElementById('btn-career-change-fighter')?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCareerChangeFighter?.();
+    });
+
+    document.getElementById('btn-career-main-menu')?.addEventListener('click', () => {
+      this.audio.playMenuSelect();
+      this.listeners.onCareerMainMenu?.();
     });
 
     const btnControls = document.getElementById('btn-controls')!;
@@ -589,6 +660,8 @@ export class UIManager {
     this.hideAllScreens();
     this.p1NameEl.textContent = p1Name;
     this.p2NameEl.textContent = p2Name;
+    this.showCombo(1, 0, null);
+    this.showCombo(2, 0, null);
     this.gameHudEl.classList.remove('hidden');
     this.gameHudEl.classList.add('active');
     this.pauseBtn?.classList.remove('hidden');
@@ -640,6 +713,222 @@ export class UIManager {
     this.pauseBtn?.classList.add('hidden');
     this.touchToggleBtn?.classList.add('hidden');
     this.rotateOverlayEl?.classList.add('hidden');
+    this.careerSelectEl?.classList.add('hidden');
+    this.careerSelectEl?.classList.remove('active');
+    this.careerHudEl?.classList.add('hidden');
+    this.careerHudEl?.classList.remove('active');
+    this.careerResultEl?.classList.add('hidden');
+    this.careerResultEl?.classList.remove('active');
+  }
+
+  // --- SOLO CAREER MODE UI ---
+
+  private renderCareerFighterCards(): void {
+    const grid = document.getElementById('career-fighter-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    CHARACTER_LIST.forEach((char, idx) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'career-fighter-card';
+      card.id = `career-card-${char.id}`;
+      card.innerHTML = `
+        <img src="${char.portraitPath}" alt="${char.name}" />
+        <span class="career-fighter-card-name">${char.name}</span>
+      `;
+      card.addEventListener('click', () => {
+        this.careerSelectIndex = idx;
+        this.audio.playMenuHover();
+        this.updateCareerSelectionUI();
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  public updateCareerSelectionUI(): void {
+    const chosen = CHARACTER_LIST[this.careerSelectIndex] || CHARACTER_LIST[0];
+    CHARACTER_LIST.forEach((c, idx) => {
+      const card = document.getElementById(`career-card-${c.id}`);
+      card?.classList.toggle('selected', idx === this.careerSelectIndex);
+    });
+
+    const progress = CareerMode.loadProgress();
+    if (this.careerMissionId === 'mission_2' && !progress.mission2Unlocked) {
+      this.careerMissionId = 'mission_1';
+    }
+
+    const m1Card = document.getElementById('career-mission-card-mission_1');
+    const m2Card = document.getElementById('career-mission-card-mission_2');
+    const m1Status = document.getElementById('career-mission-status-mission_1');
+    const m2Status = document.getElementById('career-mission-status-mission_2');
+
+    m1Card?.classList.toggle('selected', this.careerMissionId === 'mission_1');
+    if (m1Status) {
+      m1Status.textContent = progress.mission1Cleared ? '✓ CLEARED' : 'UNLOCKED';
+      m1Status.className = `career-mission-badge ${progress.mission1Cleared ? 'cleared' : 'unlocked'}`;
+    }
+
+    if (m2Card) {
+      m2Card.classList.toggle('locked', !progress.mission2Unlocked);
+      m2Card.classList.toggle('selected', this.careerMissionId === 'mission_2' && progress.mission2Unlocked);
+      (m2Card as HTMLButtonElement).disabled = !progress.mission2Unlocked;
+    }
+    if (m2Status) {
+      if (progress.mission2Cleared) {
+        m2Status.textContent = '✓ CLEARED';
+        m2Status.className = 'career-mission-badge cleared';
+      } else if (progress.mission2Unlocked) {
+        m2Status.textContent = 'UNLOCKED';
+        m2Status.className = 'career-mission-badge unlocked';
+      } else {
+        m2Status.textContent = '🔒 CLEAR MISSION 1';
+        m2Status.className = 'career-mission-badge locked';
+      }
+    }
+
+    const missionDef = CAREER_MISSIONS[this.careerMissionId] || CAREER_MISSIONS.mission_1;
+    const subEl = document.getElementById('career-select-sub');
+    if (subEl) {
+      subEl.textContent = missionDef.description;
+    }
+
+    const deployBtnText = document.querySelector('#btn-career-deploy .btn-text');
+    if (deployBtnText) {
+      deployBtnText.textContent =
+        this.careerMissionId === 'mission_2' ? 'DEPLOY TO RAIL YARD' : 'DEPLOY TO STREET';
+    }
+
+    const img = document.getElementById('career-preview-img') as HTMLImageElement | null;
+    const nameEl = document.getElementById('career-preview-name');
+    const titleEl = document.getElementById('career-preview-title');
+    const bioEl = document.getElementById('career-preview-bio');
+
+    if (img) img.src = chosen.portraitPath;
+    if (nameEl) nameEl.textContent = chosen.name;
+    if (titleEl) titleEl.textContent = `${chosen.title} • ${chosen.archetype}`;
+    if (bioEl) bioEl.textContent = chosen.bio;
+  }
+
+  public showCareerSelect(): void {
+    this.isCharSelectActive = false;
+    this.hideAllScreens();
+    this.careerSelectEl?.classList.remove('hidden');
+    this.careerSelectEl?.classList.add('active');
+    this.updateCareerSelectionUI();
+  }
+
+  public showCareerHUD(): void {
+    this.isCharSelectActive = false;
+    this.hideAllScreens();
+    this.careerHudEl?.classList.remove('hidden');
+    this.careerHudEl?.classList.add('active');
+    this.pauseBtn?.classList.remove('hidden');
+    this.touchToggleBtn?.classList.remove('hidden');
+  }
+
+  public updateCareerHUD(state: CareerHUDState): void {
+    const nameEl = document.getElementById('career-hud-name');
+    const hpText = document.getElementById('career-hud-hp-text');
+    const hpFill = document.getElementById('career-hud-hp-fill');
+    const weaponPill = document.getElementById('career-weapon-pill');
+    const backupPill = document.getElementById('career-backup-pill');
+    const waveLabel = document.getElementById('career-wave-label');
+    const scoreEl = document.getElementById('career-score-val');
+    const goBanner = document.getElementById('career-go-banner');
+    const bossBar = document.getElementById('career-boss-bar');
+    const bossName = document.getElementById('career-boss-name');
+    const bossHpText = document.getElementById('career-boss-hp-text');
+    const bossHpFill = document.getElementById('career-boss-hp-fill');
+    const touchBackupBtn = document.getElementById('career-touch-backup');
+
+    if (nameEl) nameEl.textContent = state.fighterName;
+    if (hpText) hpText.textContent = `${Math.max(0, state.hp)} / ${state.maxHp}`;
+    if (hpFill) hpFill.style.width = `${Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100))}%`;
+    if (waveLabel) waveLabel.textContent = state.waveLabel;
+    if (scoreEl) scoreEl.textContent = `SCORE ${String(state.score).padStart(5, '0')}`;
+    if (goBanner) goBanner.classList.toggle('hidden', !state.goPrompt);
+
+    if (weaponPill) {
+      if (state.weapon) {
+        const wLabel = state.weapon.type === 'pipe' ? 'STEEL PIPE' : 'COMBAT KNIFE';
+        weaponPill.textContent = `WEAPON: ${wLabel} (${state.weapon.usesLeft}/${state.weapon.maxUses})`;
+        weaponPill.className = 'career-pill-badge weapon-active';
+      } else {
+        weaponPill.textContent = 'WEAPON: UNARMED';
+        weaponPill.className = 'career-pill-badge weapon-unarmed';
+      }
+    }
+
+    if (backupPill) {
+      if (state.backupActiveTimer > 0) {
+        backupPill.textContent = `POLICE BACKUP: ACTIVE (${state.backupActiveTimer.toFixed(1)}s)`;
+        backupPill.className = 'career-pill-badge backup-active';
+      } else if (state.backupCharges > 0) {
+        backupPill.textContent = `POLICE BACKUP: READY [${state.backupCharges}/1] (H)`;
+        backupPill.className = 'career-pill-badge backup-ready';
+      } else {
+        backupPill.textContent = 'POLICE BACKUP: USED [0/1]';
+        backupPill.className = 'career-pill-badge backup-used';
+      }
+    }
+
+    if (touchBackupBtn) {
+      touchBackupBtn.classList.toggle('backup-spent', state.backupCharges <= 0 && state.backupActiveTimer <= 0);
+    }
+
+    if (bossBar) {
+      if (state.bossName && state.bossMaxHp > 0) {
+        bossBar.classList.remove('hidden');
+        if (bossName) bossName.textContent = state.bossName;
+        if (bossHpText) bossHpText.textContent = `${Math.max(0, state.bossHp)} / ${state.bossMaxHp}`;
+        if (bossHpFill) bossHpFill.style.width = `${Math.max(0, Math.min(100, (state.bossHp / state.bossMaxHp) * 100))}%`;
+      } else {
+        bossBar.classList.add('hidden');
+      }
+    }
+  }
+
+  public showCareerResult(status: 'victory' | 'defeat', state: CareerHUDState): void {
+    this.isCharSelectActive = false;
+    this.hideAllScreens();
+    this.careerResultEl?.classList.remove('hidden');
+    this.careerResultEl?.classList.add('active');
+
+    const badge = document.getElementById('career-res-badge');
+    const title = document.getElementById('career-res-title');
+    const fighter = document.getElementById('career-res-fighter');
+    const score = document.getElementById('career-res-score');
+    const kos = document.getElementById('career-res-kos');
+    const wave = document.getElementById('career-res-wave');
+    const continueBtn = document.getElementById('btn-career-continue-m2');
+
+    if (badge) {
+      badge.textContent =
+        status === 'victory'
+          ? `${state.missionTitle} CLEAR`
+          : `${state.missionTitle} FAILED`;
+    }
+    if (title) {
+      title.textContent =
+        status === 'victory'
+          ? state.missionId === 'mission_2'
+            ? 'RAIL YARD SECURED!'
+            : 'STREETS SECURED!'
+          : 'KNOCKED OUT!';
+      title.style.color = status === 'victory' ? '#fde047' : '#f87171';
+    }
+    if (fighter) fighter.textContent = state.fighterName;
+    if (score) score.textContent = String(state.score);
+    if (kos) kos.textContent = String(state.enemiesDefeated);
+    if (wave) wave.textContent = `${state.waveIndex} / ${state.totalWaves}`;
+
+    // Show "CONTINUE TO MISSION 2" only when Mission 1 is cleared
+    if (continueBtn) {
+      const showContinue = status === 'victory' && state.missionId === 'mission_1';
+      continueBtn.classList.toggle('hidden', !showContinue);
+      continueBtn.style.display = showContinue ? '' : 'none';
+    }
   }
 
   // --- IN-GAME HUD UPDATES ---

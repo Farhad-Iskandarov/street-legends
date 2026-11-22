@@ -148,6 +148,21 @@ export class FightingArena {
   }
 
   /**
+   * Toggles Versus arena geometry visibility (e.g., hidden during Solo Career Mode
+   * so Versus curbs/floors never occlude the scrolling Career street) while keeping lights active.
+   */
+  public setArenaGeometryVisible(visible: boolean): void {
+    this.streetBaseGroup.visible = visible;
+    if (!visible) {
+      this.khirdalanGroup.visible = false;
+      this.customArenaGroup.visible = false;
+    } else {
+      this.khirdalanGroup.visible = this.currentArenaId === 'khirdalan';
+      this.customArenaGroup.visible = this.currentArenaId !== 'khirdalan';
+    }
+  }
+
+  /**
    * Loads the city background image onto a 2x Super-Sampled HD Canvas (2048px wide),
    * crops the redundant lower road strip (since the 3D vector road is rendered in the foreground),
    * and applies a 3x3 Unsharp-Mask Convolution filter so architectural lines, windows, and lamps are crisp HD.
