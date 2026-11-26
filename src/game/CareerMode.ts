@@ -83,6 +83,8 @@ export interface CareerEnemy {
   scoreValue: number;
   mesh: THREE.Group;
   hpFillMesh: THREE.Mesh;
+  spriteMesh?: THREE.Mesh;
+  windupRingMesh?: THREE.Mesh;
   moveVx: number;
   moveVz: number;
   detourCrateId: string | null;
@@ -350,6 +352,11 @@ export class CareerMode {
   private entityGroup: THREE.Group;
   private weaponVisualMesh: THREE.Group | null = null;
   private builtWeaponType: CareerWeaponType | null = null;
+  private playerAvatarGroup: THREE.Object3D | undefined;
+  private playerRigGroup: THREE.Object3D | undefined;
+  private playerTurnFrontMesh: THREE.Object3D | undefined;
+  private playerRigGrip: THREE.Object3D | undefined;
+  private playerFallbackGrip: THREE.Object3D | undefined;
   private policeStrobeMesh: THREE.Mesh | null = null;
   private policeStrobeTime: number = 0;
   private playerAttackHitIds: Set<string> = new Set();
@@ -366,6 +373,111 @@ export class CareerMode {
 
   private static textureCache: Map<string, THREE.CanvasTexture> = new Map();
   private static externalEnemyTextures: Map<EnemyArchetype, THREE.Texture> = new Map();
+  private static sharedAssets: {
+    crateBoxGeo: THREE.BoxGeometry;
+    crateBoxMat: THREE.MeshStandardMaterial;
+    crateBandGeo: THREE.BoxGeometry;
+    crateBandMat: THREE.MeshStandardMaterial;
+    pickupPipeGeo: THREE.CylinderGeometry;
+    pickupPipeMat: THREE.MeshBasicMaterial;
+    pickupPipeRingMat: THREE.MeshBasicMaterial;
+    pickupKnifeGeo: THREE.BoxGeometry;
+    pickupKnifeMat: THREE.MeshBasicMaterial;
+    pickupKnifeRingMat: THREE.MeshBasicMaterial;
+    pickupRingGeo: THREE.RingGeometry;
+    heldPipeShaftGeo: THREE.CylinderGeometry;
+    heldPipeShaftMat: THREE.MeshStandardMaterial;
+    heldPipeGripGeo: THREE.CylinderGeometry;
+    heldPipeGripMat: THREE.MeshStandardMaterial;
+    heldPipeCapGeo: THREE.CylinderGeometry;
+    heldPipeCapMat: THREE.MeshStandardMaterial;
+    heldKnifeHandleGeo: THREE.BoxGeometry;
+    heldKnifeHandleMat: THREE.MeshStandardMaterial;
+    heldKnifeGuardGeo: THREE.BoxGeometry;
+    heldKnifeGuardMat: THREE.MeshStandardMaterial;
+    heldKnifeBladeGeo: THREE.BoxGeometry;
+    heldKnifeBladeMat: THREE.MeshStandardMaterial;
+    officerPlaneGeo: THREE.PlaneGeometry;
+    officerMuzzleGeo: THREE.SphereGeometry;
+    officerMuzzleMat: THREE.MeshBasicMaterial;
+    tracerUnitGeo: THREE.BoxGeometry;
+    tracerMat: THREE.MeshBasicMaterial;
+    enemySpriteGeos: Map<EnemyArchetype, THREE.PlaneGeometry>;
+    enemyShadowGeos: Map<EnemyArchetype, THREE.CircleGeometry>;
+    enemyShadowMat: THREE.MeshBasicMaterial;
+    bossWindupRingGeo: THREE.RingGeometry;
+    bossWindupRingMatRed: THREE.MeshBasicMaterial;
+    bossWindupRingMatAmber: THREE.MeshBasicMaterial;
+    enemyHpBgGeo: THREE.PlaneGeometry;
+    enemyHpBgMat: THREE.MeshBasicMaterial;
+    enemyHpFillGeo: THREE.PlaneGeometry;
+    enemyHpFillMatNormal: THREE.MeshBasicMaterial;
+    enemyHpFillMatBoss: THREE.MeshBasicMaterial;
+  } | null = null;
+
+  private static getSharedAssets() {
+    if (!this.sharedAssets) {
+      const pickupRingGeo = new THREE.RingGeometry(0.32, 0.44, 16);
+      const bossWindupRingGeo = new THREE.RingGeometry(0.62, 0.80, 24);
+      this.sharedAssets = {
+        crateBoxGeo: new THREE.BoxGeometry(0.95, 0.95, 0.95),
+        crateBoxMat: new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }),
+        crateBandGeo: new THREE.BoxGeometry(0.99, 0.16, 0.99),
+        crateBandMat: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5, metalness: 0.3 }),
+        pickupPipeGeo: new THREE.CylinderGeometry(0.07, 0.07, 0.95, 8),
+        pickupPipeMat: new THREE.MeshBasicMaterial({ color: 0x93c5fd }),
+        pickupPipeRingMat: new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }),
+        pickupKnifeGeo: new THREE.BoxGeometry(0.62, 0.14, 0.06),
+        pickupKnifeMat: new THREE.MeshBasicMaterial({ color: 0xfde047 }),
+        pickupKnifeRingMat: new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide }),
+        pickupRingGeo,
+        heldPipeShaftGeo: new THREE.CylinderGeometry(0.042, 0.042, 0.96, 10),
+        heldPipeShaftMat: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 }),
+        heldPipeGripGeo: new THREE.CylinderGeometry(0.047, 0.047, 0.22, 10),
+        heldPipeGripMat: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 }),
+        heldPipeCapGeo: new THREE.CylinderGeometry(0.048, 0.048, 0.06, 10),
+        heldPipeCapMat: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.2 }),
+        heldKnifeHandleGeo: new THREE.BoxGeometry(0.16, 0.055, 0.045),
+        heldKnifeHandleMat: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 }),
+        heldKnifeGuardGeo: new THREE.BoxGeometry(0.03, 0.13, 0.055),
+        heldKnifeGuardMat: new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.7, roughness: 0.3 }),
+        heldKnifeBladeGeo: new THREE.BoxGeometry(0.38, 0.085, 0.025),
+        heldKnifeBladeMat: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.92, roughness: 0.14 }),
+        officerPlaneGeo: new THREE.PlaneGeometry(1.45, 2.05),
+        officerMuzzleGeo: new THREE.SphereGeometry(0.18, 8, 8),
+        officerMuzzleMat: new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+        tracerUnitGeo: new THREE.BoxGeometry(1.0, 0.05, 0.05),
+        tracerMat: new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+        enemySpriteGeos: new Map(),
+        enemyShadowGeos: new Map(),
+        enemyShadowMat: new THREE.MeshBasicMaterial({
+          color: 0x05070d,
+          transparent: true,
+          opacity: 0.42,
+          depthWrite: false
+        }),
+        bossWindupRingGeo,
+        bossWindupRingMatRed: new THREE.MeshBasicMaterial({
+          color: 0xef4444,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.78
+        }),
+        bossWindupRingMatAmber: new THREE.MeshBasicMaterial({
+          color: 0xf59e0b,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.78
+        }),
+        enemyHpBgGeo: new THREE.PlaneGeometry(0.94, 0.10),
+        enemyHpBgMat: new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }),
+        enemyHpFillGeo: new THREE.PlaneGeometry(0.90, 0.07),
+        enemyHpFillMatNormal: new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide }),
+        enemyHpFillMatBoss: new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
+      };
+    }
+    return this.sharedAssets;
+  }
 
   // In-memory fallback when localStorage is unavailable (e.g. headless Node tests)
   private static memoryProgress: CareerProgressData = {
@@ -514,15 +626,28 @@ export class CareerMode {
     this.resetMission();
   }
 
+  private disposeEnemy(e: CareerEnemy): void {
+    e.punk3d?.dispose();
+    if (e.spriteMesh && e.spriteMesh.material) {
+      (e.spriteMesh.material as THREE.Material).dispose();
+    }
+    this.entityGroup.remove(e.mesh);
+  }
+
   public resetMission(): void {
     // Clear & dispose previous entities and skeletal mixers
     for (const e of this.enemies) {
-      e.punk3d?.dispose();
-      this.entityGroup.remove(e.mesh);
+      this.disposeEnemy(e);
     }
     for (const c of this.crates) this.entityGroup.remove(c.mesh);
     for (const p of this.pickups) this.entityGroup.remove(p.mesh);
-    for (const o of this.officers) this.entityGroup.remove(o.mesh);
+    for (const o of this.officers) {
+      const plane = o.mesh.children[0] as THREE.Mesh | undefined;
+      if (plane && plane.material) {
+        (plane.material as THREE.Material).dispose();
+      }
+      this.entityGroup.remove(o.mesh);
+    }
     for (const t of this.tracers) this.entityGroup.remove(t.mesh);
 
     this.enemies = [];
@@ -703,9 +828,7 @@ export class CareerMode {
         const newFacing: 1 | -1 = dx > 0 ? 1 : -1;
         if (p.facing !== newFacing) {
           p.facing = newFacing;
-          const avatarGroup = p.root.getObjectByName('aynur_avatar_group');
-          const rigGroup = avatarGroup?.getObjectByName('aynur_rig_group');
-          if (avatarGroup && rigGroup) {
+          if (this.playerAvatarGroup && this.playerRigGroup) {
             p.root.rotation.y = 0;
             p.anim.triggerVisualTurn(p.facing);
           } else {
@@ -1214,8 +1337,14 @@ export class CareerMode {
         this.spawnWave(wave);
       }
     } else {
-      const aliveCount = this.enemies.filter((e) => !e.isKO).length;
-      if (aliveCount === 0) {
+      let hasAlive = false;
+      for (let i = 0; i < this.enemies.length; i++) {
+        if (!this.enemies[i].isKO) {
+          hasAlive = true;
+          break;
+        }
+      }
+      if (!hasAlive) {
         this.waveActive = false;
         this.waveClearedCount++;
         this.score += wave.isBoss ? 1000 : 250;
@@ -1349,8 +1478,7 @@ export class CareerMode {
     enemy.isAttacking = false;
     enemy.attackWindup = 0;
     enemy.attackRecoveryTimer = 0;
-    const windupRing = enemy.mesh.getObjectByName('boss_windup_ring');
-    if (windupRing) windupRing.visible = false;
+    if (enemy.windupRingMesh) enemy.windupRingMesh.visible = false;
     this.score += 25;
 
     this.audio.playPunchImpact(damage >= 16);
@@ -1427,6 +1555,10 @@ export class CareerMode {
     if (this.backupActiveTimer <= 0) {
       // Allied officers leave cleanly
       for (const o of this.officers) {
+        const plane = o.mesh.children[0] as THREE.Mesh | undefined;
+        if (plane && plane.material) {
+          (plane.material as THREE.Material).dispose();
+        }
         this.entityGroup.remove(o.mesh);
       }
       this.officers = [];
@@ -1435,8 +1567,6 @@ export class CareerMode {
       }
       return;
     }
-
-    const livingEnemies = this.enemies.filter((e) => !e.isKO);
 
     for (let idx = 0; idx < this.officers.length; idx++) {
       const officer = this.officers[idx];
@@ -1455,7 +1585,9 @@ export class CareerMode {
       // Find nearest living enemy NPC within firing range (NEVER targets the player!)
       let nearest: CareerEnemy | null = null;
       let nearestDist = 11.5;
-      for (const enemy of livingEnemies) {
+      for (let eIdx = 0; eIdx < this.enemies.length; eIdx++) {
+        const enemy = this.enemies[eIdx];
+        if (enemy.isKO) continue;
         const d = Math.hypot(enemy.x - officer.x, enemy.z - officer.z);
         if (d < nearestDist) {
           nearestDist = d;
@@ -1487,9 +1619,9 @@ export class CareerMode {
     const dy = y2 - y1;
     const dz = z2 - z1;
     const len = Math.max(0.2, Math.hypot(dx, dy, dz));
-    const geo = new THREE.BoxGeometry(len, 0.05, 0.05);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const mesh = new THREE.Mesh(geo, mat);
+    const shared = CareerMode.getSharedAssets();
+    const mesh = new THREE.Mesh(shared.tracerUnitGeo, shared.tracerMat);
+    mesh.scale.set(len, 1, 1);
     mesh.position.set((x1 + x2) * 0.5, (y1 + y2) * 0.5, (z1 + z2) * 0.5);
     mesh.rotation.y = -Math.atan2(dz, dx);
     this.entityGroup.add(mesh);
@@ -1532,8 +1664,7 @@ export class CareerMode {
           e.mesh.position.y = Math.max(-0.2, e.mesh.position.y - dt * 0.5);
         }
         if (e.koTimer <= 0) {
-          e.punk3d?.dispose();
-          this.entityGroup.remove(e.mesh);
+          this.disposeEnemy(e);
           this.enemies.splice(i, 1);
         }
         continue;
@@ -1543,11 +1674,8 @@ export class CareerMode {
         e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
         if (e.punk3d) {
           e.punk3d.setHitFlash(e.hitFlashTimer > 0);
-        } else {
-          const sprite = e.mesh.getObjectByName('enemy_sprite') as THREE.Mesh | undefined;
-          if (sprite) {
-            (sprite.material as THREE.MeshBasicMaterial).color.setHex(e.hitFlashTimer > 0 ? 0xff9999 : 0xffffff);
-          }
+        } else if (e.spriteMesh) {
+          (e.spriteMesh.material as THREE.MeshBasicMaterial).color.setHex(e.hitFlashTimer > 0 ? 0xff9999 : 0xffffff);
         }
       }
 
@@ -1567,8 +1695,8 @@ export class CareerMode {
         const dz = this.playerZ - e.z;
         e.facing = dx >= 0 ? 1 : -1;
         const isBoss = CareerMode.isBossArchetype(e.archetype);
-        const sprite = e.mesh.getObjectByName('enemy_sprite') as THREE.Mesh | undefined;
-        const windupRing = e.mesh.getObjectByName('boss_windup_ring') as THREE.Mesh | undefined;
+        const sprite = e.spriteMesh;
+        const windupRing = e.windupRingMesh;
 
         if (e.attackCooldown > 0) {
           e.attackCooldown = Math.max(0, e.attackCooldown - dt);
@@ -1712,25 +1840,26 @@ export class CareerMode {
         const isMoving = Math.hypot(e.moveVx, e.moveVz) > 0.12;
         const walkBob = e.hitStunTimer <= 0 && !e.isAttacking && isMoving ? Math.abs(Math.sin(e.animTime * 8.5)) * 0.05 : 0;
         e.mesh.position.set(e.x, e.y + walkBob, e.z);
-        const sprite = e.mesh.getObjectByName('enemy_sprite');
-        if (sprite) {
-          sprite.scale.x = e.facing;
+        if (e.spriteMesh) {
+          e.spriteMesh.scale.x = e.facing;
         }
       }
     }
   }
 
   private resolveSoftOverlap(): void {
-    const alive = this.enemies.filter((e) => !e.isKO);
     const minDist = 0.82;
     const minX = this.scrollMinX + 0.6;
     const maxX = this.scrollMaxX - 0.6;
+    const n = this.enemies.length;
 
     // Separate enemies from each other on the same depth lane without pushing into intact crates
-    for (let i = 0; i < alive.length; i++) {
-      for (let j = i + 1; j < alive.length; j++) {
-        const a = alive[i];
-        const b = alive[j];
+    for (let i = 0; i < n; i++) {
+      const a = this.enemies[i];
+      if (a.isKO) continue;
+      for (let j = i + 1; j < n; j++) {
+        const b = this.enemies[j];
+        if (b.isKO) continue;
         if (Math.abs(a.z - b.z) > 0.65) continue;
         const dx = b.x - a.x;
         const absDx = Math.abs(dx);
@@ -1753,7 +1882,9 @@ export class CareerMode {
 
     // Soft separation between grounded player and enemies on same depth lane without pushing into intact crates
     if (this.player.position.y < 0.7) {
-      for (const e of alive) {
+      for (let i = 0; i < n; i++) {
+        const e = this.enemies[i];
+        if (e.isKO) continue;
         if (Math.abs(e.z - this.playerZ) > 0.58) continue;
         const dx = e.x - this.player.position.x;
         const absDx = Math.abs(dx);
@@ -1774,14 +1905,23 @@ export class CareerMode {
     }
 
     // Sync mesh coordinates after any separation adjustments
-    for (const e of alive) {
+    for (let i = 0; i < n; i++) {
+      const e = this.enemies[i];
+      if (e.isKO) continue;
       e.mesh.position.x = e.x;
       e.mesh.position.z = e.z;
     }
   }
 
   public getHUDState(): CareerHUDState {
-    const activeBoss = this.enemies.find((e) => CareerMode.isBossArchetype(e.archetype) && !e.isKO) || null;
+    let activeBoss: CareerEnemy | null = null;
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (!e.isKO && CareerMode.isBossArchetype(e.archetype)) {
+        activeBoss = e;
+        break;
+      }
+    }
     const waves = this.missionDef.waves;
     const waveDef = waves[Math.min(this.currentWaveIdx, waves.length - 1)];
 
@@ -2004,8 +2144,14 @@ export class CareerMode {
     group.name = 'career_held_weapon';
     group.visible = false;
 
+    this.playerAvatarGroup = this.player.root.getObjectByName('aynur_avatar_group');
+    this.playerRigGroup = this.playerAvatarGroup?.getObjectByName('aynur_rig_group');
+    this.playerTurnFrontMesh = this.playerAvatarGroup?.getObjectByName('aynur_turn_front_mesh');
+    this.playerRigGrip = this.playerRigGroup?.getObjectByName('aynur_weapon_grip');
+    this.playerFallbackGrip = this.playerAvatarGroup?.getObjectByName('aynur_fallback_weapon_grip');
+
     const handGrip =
-      this.player.root.getObjectByName('aynur_weapon_grip') ||
+      this.playerRigGrip ||
       this.player.meshResult.bones.rightHand ||
       this.player.root;
     handGrip.add(group);
@@ -2018,17 +2164,18 @@ export class CareerMode {
     if (!this.weaponVisualMesh) return;
 
     if (!this.weapon) {
-      this.weaponVisualMesh.visible = false;
-      this.weaponVisualMesh.clear();
-      this.builtWeaponType = null;
+      if (this.weaponVisualMesh.visible || this.builtWeaponType !== null) {
+        this.weaponVisualMesh.visible = false;
+        this.weaponVisualMesh.clear();
+        this.builtWeaponType = null;
+      }
       return;
     }
 
-    const avatarGroup = this.player.root.getObjectByName('aynur_avatar_group');
-    const rigGroup = avatarGroup?.getObjectByName('aynur_rig_group');
-    const turnFrontMesh = avatarGroup?.getObjectByName('aynur_turn_front_mesh');
-    const rigGrip = rigGroup?.getObjectByName('aynur_weapon_grip');
-    const fallbackGrip = avatarGroup?.getObjectByName('aynur_fallback_weapon_grip');
+    const rigGroup = this.playerRigGroup;
+    const turnFrontMesh = this.playerTurnFrontMesh;
+    const rigGrip = this.playerRigGrip;
+    const fallbackGrip = this.playerFallbackGrip;
 
     const rigCfg = Aynur2DRig.getRigConfig(this.player.config.id);
     const gripCfg: WeaponGripConfig =
@@ -2054,44 +2201,27 @@ export class CareerMode {
       fallbackGrip.position.set(wx, wy, isTurnBridge ? 0.017 : 0.008);
     }
 
-    // Rebuild the held item geometry only when the equipped weapon type changes
+    // Rebuild the held item mesh hierarchy only when the equipped weapon type changes (using shared geometries & materials)
     if (this.builtWeaponType !== this.weapon.type || this.weaponVisualMesh.children.length === 0) {
       this.weaponVisualMesh.clear();
+      const shared = CareerMode.getSharedAssets();
       const isPipe = this.weapon.type === 'pipe';
       const propGroup = new THREE.Group();
       propGroup.name = isPipe ? 'held_pipe_prop' : 'held_knife_prop';
 
       if (isPipe) {
-        const pipeShaft = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.042, 0.042, 0.96, 10),
-          new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 })
-        );
-        const gripTape = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.047, 0.047, 0.22, 10),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
-        );
+        const pipeShaft = new THREE.Mesh(shared.heldPipeShaftGeo, shared.heldPipeShaftMat);
+        const gripTape = new THREE.Mesh(shared.heldPipeGripGeo, shared.heldPipeGripMat);
         gripTape.position.y = -0.24;
-        const tipCap = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.048, 0.048, 0.06, 10),
-          new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.2 })
-        );
+        const tipCap = new THREE.Mesh(shared.heldPipeCapGeo, shared.heldPipeCapMat);
         tipCap.position.y = 0.46;
         propGroup.add(pipeShaft, gripTape, tipCap);
       } else {
-        const handle = new THREE.Mesh(
-          new THREE.BoxGeometry(0.16, 0.055, 0.045),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 })
-        );
+        const handle = new THREE.Mesh(shared.heldKnifeHandleGeo, shared.heldKnifeHandleMat);
         handle.position.x = -0.14;
-        const guard = new THREE.Mesh(
-          new THREE.BoxGeometry(0.03, 0.13, 0.055),
-          new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.7, roughness: 0.3 })
-        );
+        const guard = new THREE.Mesh(shared.heldKnifeGuardGeo, shared.heldKnifeGuardMat);
         guard.position.x = -0.05;
-        const blade = new THREE.Mesh(
-          new THREE.BoxGeometry(0.38, 0.085, 0.025),
-          new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.92, roughness: 0.14 })
-        );
+        const blade = new THREE.Mesh(shared.heldKnifeBladeGeo, shared.heldKnifeBladeMat);
         blade.position.x = 0.15;
         propGroup.add(handle, guard, blade);
       }
@@ -2111,43 +2241,33 @@ export class CareerMode {
   }
 
   private createCrateMesh(): THREE.Group {
+    const shared = CareerMode.getSharedAssets();
     const g = new THREE.Group();
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(0.95, 0.95, 0.95),
-      new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 })
-    );
+    const box = new THREE.Mesh(shared.crateBoxGeo, shared.crateBoxMat);
     box.position.y = 0.475;
     box.castShadow = true;
     g.add(box);
 
-    const band = new THREE.Mesh(
-      new THREE.BoxGeometry(0.99, 0.16, 0.99),
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5, metalness: 0.3 })
-    );
+    const band = new THREE.Mesh(shared.crateBandGeo, shared.crateBandMat);
     band.position.y = 0.475;
     g.add(band);
     return g;
   }
 
   private createPickupMesh(type: CareerWeaponType): THREE.Group {
+    const shared = CareerMode.getSharedAssets();
     const g = new THREE.Group();
     if (type === 'pipe') {
-      const pipe = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.07, 0.07, 0.95, 8),
-        new THREE.MeshBasicMaterial({ color: 0x93c5fd })
-      );
+      const pipe = new THREE.Mesh(shared.pickupPipeGeo, shared.pickupPipeMat);
       pipe.rotation.z = Math.PI * 0.35;
       g.add(pipe);
     } else {
-      const blade = new THREE.Mesh(
-        new THREE.BoxGeometry(0.62, 0.14, 0.06),
-        new THREE.MeshBasicMaterial({ color: 0xfde047 })
-      );
+      const blade = new THREE.Mesh(shared.pickupKnifeGeo, shared.pickupKnifeMat);
       g.add(blade);
     }
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.32, 0.44, 16),
-      new THREE.MeshBasicMaterial({ color: type === 'pipe' ? 0x38bdf8 : 0xfacc15, side: THREE.DoubleSide })
+      shared.pickupRingGeo,
+      type === 'pipe' ? shared.pickupPipeRingMat : shared.pickupKnifeRingMat
     );
     ring.rotation.x = -Math.PI * 0.5;
     ring.position.y = -0.26;
@@ -2156,6 +2276,7 @@ export class CareerMode {
   }
 
   private createOfficerMesh(index: number): { group: THREE.Group; muzzle: THREE.Mesh } {
+    const shared = CareerMode.getSharedAssets();
     const group = new THREE.Group();
     group.name = `career_police_officer_${index}`;
 
@@ -2168,14 +2289,11 @@ export class CareerMode {
       side: THREE.DoubleSide,
       toneMapped: false
     });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 2.05), mat);
+    const plane = new THREE.Mesh(shared.officerPlaneGeo, mat);
     plane.position.y = 1.02;
     group.add(plane);
 
-    const muzzle = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a })
-    );
+    const muzzle = new THREE.Mesh(shared.officerMuzzleGeo, shared.officerMuzzleMat);
     muzzle.position.set(0.55, 1.25, 0.08);
     muzzle.visible = false;
     group.add(muzzle);
@@ -2251,11 +2369,16 @@ export class CareerMode {
       CareerMode.externalEnemyTextures.set(archetype, loadedTex);
     }
 
-    // Match playable roster 600x778 aspect ratio & y = 694 ground foot anchor
-    const planeH = 2.32 * st.scale;
-    const planeW = planeH * (600 / 778);
-    const spriteGeo = new THREE.PlaneGeometry(planeW, planeH);
-    spriteGeo.translate(0, planeH * 0.5 - 0.25 * st.scale, 0);
+    // Match playable roster 600x778 aspect ratio & y = 694 ground foot anchor (cached per archetype)
+    const shared = CareerMode.getSharedAssets();
+    let spriteGeo = shared.enemySpriteGeos.get(archetype);
+    if (!spriteGeo) {
+      const planeH = 2.32 * st.scale;
+      const planeW = planeH * (600 / 778);
+      spriteGeo = new THREE.PlaneGeometry(planeW, planeH);
+      spriteGeo.translate(0, planeH * 0.5 - 0.25 * st.scale, 0);
+      shared.enemySpriteGeos.set(archetype, spriteGeo);
+    }
 
     const sprite = new THREE.Mesh(spriteGeo, mat);
     sprite.name = 'enemy_sprite';
@@ -2271,31 +2394,27 @@ export class CareerMode {
       group.add(punk3d.root);
     }
 
-    // Floor-anchored ground contact shadow for clear depth grounding & group separation
-    const shadowGeo = new THREE.CircleGeometry(0.56 * st.scale, 20);
-    shadowGeo.scale(1.0, 0.34, 1.0);
-    const shadowMat = new THREE.MeshBasicMaterial({
-      color: 0x05070d,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false
-    });
-    const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+    // Floor-anchored ground contact shadow for clear depth grounding & group separation (cached per archetype)
+    let shadowGeo = shared.enemyShadowGeos.get(archetype);
+    if (!shadowGeo) {
+      shadowGeo = new THREE.CircleGeometry(0.56 * st.scale, 20);
+      shadowGeo.scale(1.0, 0.34, 1.0);
+      shared.enemyShadowGeos.set(archetype, shadowGeo);
+    }
+    const shadowMesh = new THREE.Mesh(shadowGeo, shared.enemyShadowMat);
     shadowMesh.name = 'enemy_ground_shadow';
     shadowMesh.rotation.x = -Math.PI * 0.5;
     shadowMesh.position.set(0, 0.012, 0);
     group.add(shadowMesh);
 
     // Boss windup telegraph ring on the floor (gives visually readable windup telegraph during heavy boss swings)
+    let windupRing: THREE.Mesh | undefined;
     if (isBoss) {
-      const ringGeo = new THREE.RingGeometry(0.62, 0.80, 24);
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: archetype === 'boss_railyard' ? 0xf59e0b : 0xef4444,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.78
-      });
-      const windupRing = new THREE.Mesh(ringGeo, ringMat);
+      const ringMat =
+        archetype === 'boss_railyard'
+          ? shared.bossWindupRingMatAmber
+          : shared.bossWindupRingMatRed;
+      windupRing = new THREE.Mesh(shared.bossWindupRingGeo, ringMat);
       windupRing.name = 'boss_windup_ring';
       windupRing.rotation.x = -Math.PI * 0.5;
       windupRing.position.set(0, 0.022, 0);
@@ -2303,17 +2422,14 @@ export class CareerMode {
       group.add(windupRing);
     }
 
-    // Overhead HP bar
-    const hpBg = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.94, 0.10),
-      new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
-    );
+    // Overhead HP bar (shared geometries & shared materials)
+    const hpBg = new THREE.Mesh(shared.enemyHpBgGeo, shared.enemyHpBgMat);
     hpBg.position.set(0, 2.18 * st.scale, 0.04);
     group.add(hpBg);
 
     const hpFill = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.90, 0.07),
-      new THREE.MeshBasicMaterial({ color: isBoss ? 0xf59e0b : 0xef4444, side: THREE.DoubleSide })
+      shared.enemyHpFillGeo,
+      isBoss ? shared.enemyHpFillMatBoss : shared.enemyHpFillMatNormal
     );
     hpFill.position.set(0, 2.18 * st.scale, 0.05);
     group.add(hpFill);
@@ -2349,6 +2465,8 @@ export class CareerMode {
       scoreValue: st.score,
       mesh: group,
       hpFillMesh: hpFill,
+      spriteMesh: sprite,
+      windupRingMesh: windupRing,
       moveVx: 0,
       moveVz: 0,
       detourCrateId: null,

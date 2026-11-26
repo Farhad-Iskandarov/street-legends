@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "src/characters/AnimationController.ts": {
-    "mtime": 1795307486.0688467,
-    "seen": 1795307521.8649385,
-    "ast_hash": "cd4491a14430053d0b3e0f8c8cda8080",
+    "mtime": 1795545379.551142,
+    "seen": 1795545778.399793,
+    "ast_hash": "64329f04ed32dc800cbba79cae3de6e7",
     "semantic_hash": ""
   },
   "src/characters/Aynur2DRig.ts": {
@@ -66,9 +66,9 @@
     "semantic_hash": ""
   },
   "src/game/CareerMode.ts": {
-    "mtime": 1795357730.8230958,
-    "seen": 1795357803.6102533,
-    "ast_hash": "5dad96cf03bdb5d330621312b7990caa",
+    "mtime": 1795545681.5466547,
+    "seen": 1795545778.399793,
+    "ast_hash": "a24b56bb4e21a0fd314d548c09c0a0b7",
     "semantic_hash": ""
   },
   "src/game/CollisionSystem.ts": {
@@ -108,9 +108,9 @@
     "semantic_hash": ""
   },
   "src/game/VFXManager.ts": {
-    "mtime": 1794522053.2633853,
-    "seen": 1795285325.8652244,
-    "ast_hash": "1c196e4ad3b2bbdeff1b67e5aa5459db",
+    "mtime": 1795545843.035006,
+    "seen": 1795545936.7766836,
+    "ast_hash": "493ed4584280982603d8e72bcf304d26",
     "semantic_hash": ""
   },
   "src/main.ts": {
@@ -144,15 +144,15 @@
     "semantic_hash": ""
   },
   "tests-dist/suite.js": {
-    "mtime": 1795357871.112607,
-    "seen": 1795357893.5912163,
-    "ast_hash": "ab8ebe1f686c8f268cf134c3626c082b",
+    "mtime": 1795545904.6598215,
+    "seen": 1795545936.7766836,
+    "ast_hash": "fe3a530de470582b6939afbf1e631624",
     "semantic_hash": ""
   },
   "tests/suite.ts": {
-    "mtime": 1795357850.0123138,
-    "seen": 1795357893.5912163,
-    "ast_hash": "8c48dafa4f553a7d422873a8a6fc1ff6",
+    "mtime": 1795545889.1260867,
+    "seen": 1795545936.7766836,
+    "ast_hash": "e923041d6e0bef10cad6412e8c3ed233",
     "semantic_hash": ""
   },
   "tsconfig.json": {
@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "src/characters/Punk3DController.ts": {
-    "mtime": 1795297292.8333175,
-    "seen": 1795297323.2820406,
-    "ast_hash": "0599645286318d5661fe9719a0f429b3",
+    "mtime": 1795545335.3140545,
+    "seen": 1795545778.399793,
+    "ast_hash": "9cef6401e45e10855b3e84769251bb23",
     "semantic_hash": ""
   },
   "public/assets/enemies/punk_3d/PROVENANCE_CC0.md": {

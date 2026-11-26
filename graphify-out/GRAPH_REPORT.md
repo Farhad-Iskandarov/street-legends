@@ -1,12 +1,12 @@
-# Graph Report - street-legends  (2026-11-22)
+# Graph Report - street-legends  (2026-11-24)
 
 ## Corpus Check
-- 35 files · ~95,174 words
+- 35 files · ~97,235 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 14 file(s) not represented in the graph (top: .bin 4, .gltf 4, .glb 2)
 
 ## Summary
-- 848 nodes · 1854 edges · 34 communities (18 shown, 16 thin omitted)
+- 864 nodes · 1904 edges · 36 communities (17 shown, 19 thin omitted)
 - Extraction: 87% EXTRACTED · 13% INFERRED · 0% AMBIGUOUS · INFERRED: 240 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
@@ -44,44 +44,46 @@
 - CollisionSystem
 - Quaternius CC0 3D Asset Provenance (Wave 1 Street Punk Pilot)
 - Quaternius CC0 3D Asset Provenance (Wave 1 Street Punk Pilot)
-- CombatSystem.ts
+- VFXManager.ts
+- Aynur2DRig
+- CareerMode
 
 ## God Nodes (most connected - your core abstractions)
 1. `Fighter` - 59 edges
-2. `AnimationController` - 57 edges
-3. `CareerMode` - 52 edges
-4. `AnimationController` - 52 edges
-5. `CareerMode` - 43 edges
+2. `AnimationController` - 58 edges
+3. `CareerMode` - 54 edges
+4. `AnimationController` - 53 edges
+5. `CareerMode` - 45 edges
 6. `Game` - 42 edges
 7. `UIManager` - 40 edges
 8. `AudioManager` - 40 edges
 9. `UIManager` - 30 edges
-10. `Fighter` - 28 edges
+10. `VFXManager` - 29 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Game` --references--> `CareerMissionId`  [EXTRACTED]
-  src/game/Game.ts → src/game/CareerMode.ts
-- `UIManager` --references--> `CareerMissionId`  [EXTRACTED]
-  src/ui/UIManager.ts → src/game/CareerMode.ts
-- `CareerEnemy` --references--> `Punk3DController`  [EXTRACTED]
-  src/game/CareerMode.ts → src/characters/Punk3DController.ts
-- `CareerMode` --references--> `CharacterConfig`  [EXTRACTED]
-  src/game/CareerMode.ts → src/characters/CharacterConfig.ts
-- `CareerMode` --references--> `Fighter`  [EXTRACTED]
-  src/game/CareerMode.ts → src/characters/Fighter.ts
+- `CareerMode` --references--> `VFXManager`  [EXTRACTED]
+  src/game/CareerMode.ts → src/game/VFXManager.ts
+- `Game` --references--> `VFXManager`  [EXTRACTED]
+  src/game/Game.ts → src/game/VFXManager.ts
+- `Fighter` --references--> `AnimationController`  [EXTRACTED]
+  src/characters/Fighter.ts → src/characters/AnimationController.ts
+- `Fighter` --references--> `CharacterConfig`  [EXTRACTED]
+  src/characters/Fighter.ts → src/characters/CharacterConfig.ts
+- `Fighter` --references--> `CharacterMeshResult`  [EXTRACTED]
+  src/characters/Fighter.ts → src/characters/ProceduralHumanoid.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (34 total, 16 thin omitted)
+## Communities (36 total, 19 thin omitted)
 
 ### Community 0 - "AudioManager"
-Cohesion: 0.05
-Nodes (8): AudioManager, CareerMode, CombatSystem, ActiveComboState, ComboDefinition, ComboManager, COMBOS, VFXManager
+Cohesion: 0.07
+Nodes (9): AudioManager, CollisionSystem, CombatEvent, CombatSystem, ActiveComboState, ComboDefinition, ComboManager, COMBOS (+1 more)
 
 ### Community 1 - "Game"
-Cohesion: 0.10
-Nodes (3): CameraController, Game, UIManager
+Cohesion: 0.09
+Nodes (4): CameraController, Game, TouchControls, UIManager
 
 ### Community 2 - "suite.js"
 Cohesion: 0.03
@@ -104,16 +106,16 @@ Cohesion: 0.12
 Nodes (16): compilerOptions, allowImportingTsExtensions, isolatedModules, lib, module, moduleResolution, noEmit, noFallthroughCasesInSwitch (+8 more)
 
 ### Community 16 - "AnimationController.ts"
-Cohesion: 0.11
-Nodes (16): AnimationState, AynurRigPose, BoneTransform, LocomotionContext, Pose, ZERO_RIG_POSE, Aynur2DRig, CachedPartTexture (+8 more)
+Cohesion: 0.13
+Nodes (15): AnimationState, AynurRigPose, BoneTransform, LocomotionContext, Pose, ZERO_RIG_POSE, CachedPartTexture, FIGHTER_RIG_CONFIGS (+7 more)
 
 ### Community 17 - "Game.ts"
-Cohesion: 0.21
-Nodes (10): CAREER_MISSIONS, CareerHUDState, CareerMissionId, GameState, RoundPhase, AnimatedWindow, ARENA_LIST, ArenaId (+2 more)
+Cohesion: 0.13
+Nodes (17): CHARACTER_LIST, CharacterAppearance, CHARACTERS_REGISTRY, OutfitConfig, SpecialAttackConfig, AttackHeight, AttackInfo, CAREER_MISSIONS (+9 more)
 
 ### Community 20 - "three"
-Cohesion: 0.15
-Nodes (14): three, CHARACTER_LIST, CharacterAppearance, CharacterConfig, CHARACTERS_REGISTRY, OutfitConfig, SpecialAttackConfig, CharacterModelLoader (+6 more)
+Cohesion: 0.23
+Nodes (7): three, CharacterConfig, CharacterModelLoader, FighterFactory, ArticulatedBones, CharacterMeshResult, ProceduralHumanoid
 
 ### Community 21 - "🚀 STEP 2: PERSONALIZED 3D CHARACTER INTEGRATION"
 Cohesion: 0.18
@@ -124,8 +126,8 @@ Cohesion: 0.18
 Nodes (10): compilerOptions, module, moduleResolution, noEmit, outDir, rootDir, skipLibCheck, strict (+2 more)
 
 ### Community 24 - "InputManager"
-Cohesion: 0.13
-Nodes (5): InputManager, KeyHoldTracker, PlayerActions, ActivePointerBinding, TouchControls
+Cohesion: 0.18
+Nodes (4): InputManager, KeyHoldTracker, PlayerActions, ActivePointerBinding
 
 ### Community 28 - "STREET LEGENDS — CHARACTER PHOTOGRAPH SUBMISSION GUIDE"
 Cohesion: 0.50
@@ -143,27 +145,23 @@ Nodes (3): Official Sources & License Verification, Quaternius CC0 3D Asset Prov
 Cohesion: 0.50
 Nodes (3): Official Sources & License Verification, Quaternius CC0 3D Asset Provenance (Wave 1 Street Punk Pilot), Verbatim License Text (`License.txt` / `License_Standard.txt`)
 
-### Community 33 - "CombatSystem.ts"
-Cohesion: 0.29
-Nodes (4): CollisionSystem, CombatEvent, Particle, Projectile
-
 ## Knowledge Gaps
-- **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **19 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `three` connect `three` to `CombatSystem.ts`, `suite.js`, `suite.ts`, `package.json`, `CareerMode.ts`, `AnimationController.ts`, `Game.ts`?**
-  _High betweenness centrality (0.452) - this node is a cross-community bridge._
+- **Why does `three` connect `three` to `AudioManager`, `VFXManager.ts`, `suite.js`, `suite.ts`, `package.json`, `CareerMode.ts`, `AnimationController.ts`, `Game.ts`?**
+  _High betweenness centrality (0.453) - this node is a cross-community bridge._
 - **Should `AudioManager` be split into smaller, more focused modules?**
-  _Cohesion score 0.05119214586255259 - nodes in this community are weakly interconnected._
-- **Why does `Fighter` connect `Fighter` to `AudioManager`, `Game`, `CombatSystem.ts`, `AnimationController`, `suite.ts`, `CareerMode.ts`, `Game.ts`, `three`?**
-  _High betweenness centrality (0.110) - this node is a cross-community bridge._
+  _Cohesion score 0.07457627118644068 - nodes in this community are weakly interconnected._
+- **Why does `Fighter` connect `Fighter` to `AudioManager`, `Game`, `CareerMode`, `AnimationController`, `suite.ts`, `CareerMode.ts`, `Game.ts`, `three`?**
+  _High betweenness centrality (0.109) - this node is a cross-community bridge._
 - **Should `Game` be split into smaller, more focused modules?**
-  _Cohesion score 0.10445468509984639 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08504504504504505 - nodes in this community are weakly interconnected._
 - **Why does `AnimationController` connect `AnimationController` to `suite.js`, `UIManager`?**
   _High betweenness centrality (0.105) - this node is a cross-community bridge._
 - **Should `suite.js` be split into smaller, more focused modules?**
   _Cohesion score 0.03278688524590164 - nodes in this community are weakly interconnected._
 - **Should `Fighter` be split into smaller, more focused modules?**
-  _Cohesion score 0.09294199860237597 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.10285714285714286 - nodes in this community are weakly interconnected._

@@ -23,6 +23,18 @@ export class Punk3DController {
   private static sharedClips: Map<string, THREE.AnimationClip> = new Map();
   private static preloadPromise: Promise<boolean> | null = null;
   private static fabricTexture: THREE.CanvasTexture | null = null;
+  private static sharedFallbackGeos: {
+    torso: THREE.BoxGeometry;
+    scarf: THREE.TorusGeometry;
+    head: THREE.SphereGeometry;
+    hair: THREE.ConeGeometry;
+    sleeveL: THREE.CylinderGeometry;
+    upperSleeveR: THREE.CylinderGeometry;
+    bareForearmR: THREE.CylinderGeometry;
+    pant: THREE.CylinderGeometry;
+    shoe: THREE.BoxGeometry;
+  } | null = null;
+  private static sharedFallbackClips: Map<string, { clip: THREE.AnimationClip; loop: boolean }> | null = null;
 
   public readonly root: THREE.Group;
   public mixer: THREE.AnimationMixer;
@@ -43,6 +55,7 @@ export class Punk3DController {
     spine?: THREE.Object3D;
   } = {};
   private tintMaterials: { mat: THREE.MeshStandardMaterial; baseColor: THREE.Color }[] = [];
+  private isHitFlashing: boolean = false;
   private disposed: boolean = false;
 
   constructor(initialFacing: 1 | -1 = -1) {
@@ -57,7 +70,14 @@ export class Punk3DController {
     this.modelContainer.rotation.y = this.currentYaw;
     this.root.add(this.modelContainer);
 
-    // Build immediate volumetric articulated 3D fallback & mixer
+    // If official Quaternius GLTF template is already preloaded, clone directly without temporary fallback churn
+    if (Punk3DController.templateScene && Punk3DController.sharedClips.size > 0) {
+      this.mixer = new THREE.AnimationMixer(this.modelContainer);
+      this.upgradeToClonedGLTF();
+      return;
+    }
+
+    // Otherwise build volumetric articulated 3D fallback using shared static geometries & clips
     const fallbackGroup = this.buildVolumetricFallbackPunk();
     this.modelContainer.add(fallbackGroup);
     this.mixer = new THREE.AnimationMixer(fallbackGroup);
@@ -67,7 +87,7 @@ export class Punk3DController {
     // Upgrade to official Quaternius GLTF + SkeletonUtils.clone as soon as loaded
     if (typeof document !== 'undefined' && typeof document.createElementNS === 'function') {
       Punk3DController.preloadAssets().then((ready) => {
-        if (ready && !this.disposed) {
+        if (ready && !this.disposed && !this.isUsingGLTF) {
           this.upgradeToClonedGLTF();
         }
       });
@@ -311,7 +331,8 @@ export class Punk3DController {
     cloned.scale.set(1.14, 1.14, 1.14);
 
     const fabricBump = Punk3DController.getFabricBumpTexture();
-    this.tintMaterials = [];
+    // Dispose any prior fallback per-instance materials before replacing with cloned GLTF materials
+    this.disposeTintMaterials();
 
     // Clone materials per enemy instance so hit-flash tinting never leaks to other punks
     cloned.traverse((child: THREE.Object3D) => {
@@ -350,8 +371,11 @@ export class Punk3DController {
       spine: cloned.getObjectByName('spine_02')
     };
 
-    // Replace fallback mesh in container
-    this.mixer.stopAllAction();
+    // Replace fallback mesh in container and uncache old mixer root
+    if (this.mixer) {
+      this.mixer.stopAllAction();
+      this.mixer.uncacheRoot(this.mixer.getRoot());
+    }
     this.modelContainer.clear();
     this.modelContainer.add(cloned);
 
@@ -424,6 +448,8 @@ export class Punk3DController {
   }
 
   public setHitFlash(active: boolean): void {
+    if (this.isHitFlashing === active) return;
+    this.isHitFlashing = active;
     for (const item of this.tintMaterials) {
       if (active) {
         item.mat.color.setHex(0xff7777);
@@ -482,14 +508,48 @@ export class Punk3DController {
     }
   }
 
+  private disposeTintMaterials(): void {
+    for (const item of this.tintMaterials) {
+      item.mat.dispose();
+    }
+    this.tintMaterials = [];
+    this.isHitFlashing = false;
+  }
+
   public dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
-    this.mixer.stopAllAction();
+    if (this.mixer) {
+      this.mixer.stopAllAction();
+      this.mixer.uncacheRoot(this.mixer.getRoot());
+    }
+    this.actions.clear();
+    this.activeAction = null;
+    this.disposeTintMaterials();
+    this.modelContainer.clear();
   }
 
   // --- VOLUMETRIC ARTICULATED 3D FALLBACK (Before async GLTF resolve or in headless Node tests) ---
 
+  private static getOrBuildFallbackGeometries() {
+    if (!this.sharedFallbackGeos) {
+      this.sharedFallbackGeos = {
+        torso: new THREE.BoxGeometry(0.44, 0.52, 0.26),
+        scarf: new THREE.TorusGeometry(0.14, 0.045, 8, 14),
+        head: new THREE.SphereGeometry(0.16, 12, 12),
+        hair: new THREE.ConeGeometry(0.17, 0.22, 7),
+        sleeveL: new THREE.CylinderGeometry(0.07, 0.06, 0.48, 8),
+        upperSleeveR: new THREE.CylinderGeometry(0.075, 0.07, 0.24, 8),
+        bareForearmR: new THREE.CylinderGeometry(0.058, 0.05, 0.24, 8),
+        pant: new THREE.CylinderGeometry(0.095, 0.075, 0.78, 8),
+        shoe: new THREE.BoxGeometry(0.15, 0.16, 0.26)
+      };
+    }
+    return this.sharedFallbackGeos;
+  }
+
   private buildVolumetricFallbackPunk(): THREE.Group {
+    const geos = Punk3DController.getOrBuildFallbackGeometries();
     const g = new THREE.Group();
     g.name = 'punk_volumetric_fallback';
 
@@ -509,21 +569,21 @@ export class Punk3DController {
     hips.position.set(0, 0.98, 0);
     g.add(hips);
 
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.26), jacketMat);
+    const torso = new THREE.Mesh(geos.torso, jacketMat);
     torso.name = 'fb_torso';
     torso.position.set(0, 0.28, 0);
     hips.add(torso);
 
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.045, 8, 14), scarfMat);
+    const scarf = new THREE.Mesh(geos.scarf, scarfMat);
     scarf.rotation.x = Math.PI * 0.5;
     scarf.position.set(0, 0.56, 0.02);
     hips.add(scarf);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), skinMat);
+    const head = new THREE.Mesh(geos.head, skinMat);
     head.position.set(0, 0.72, 0);
     hips.add(head);
 
-    const hair = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.22, 7), hairMat);
+    const hair = new THREE.Mesh(geos.hair, hairMat);
     hair.position.set(0, 0.86, -0.01);
     hips.add(hair);
 
@@ -531,7 +591,7 @@ export class Punk3DController {
     const armL = new THREE.Group();
     armL.name = 'fb_arm_l';
     armL.position.set(0.28, 0.48, 0);
-    const sleeveL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.48, 8), jacketMat);
+    const sleeveL = new THREE.Mesh(geos.sleeveL, jacketMat);
     sleeveL.position.y = -0.22;
     armL.add(sleeveL);
     hips.add(armL);
@@ -539,9 +599,9 @@ export class Punk3DController {
     const armR = new THREE.Group();
     armR.name = 'fb_arm_r';
     armR.position.set(-0.28, 0.48, 0);
-    const upperSleeveR = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.07, 0.24, 8), jacketMat);
+    const upperSleeveR = new THREE.Mesh(geos.upperSleeveR, jacketMat);
     upperSleeveR.position.y = -0.10;
-    const bareForearmR = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.05, 0.24, 8), skinMat);
+    const bareForearmR = new THREE.Mesh(geos.bareForearmR, skinMat);
     bareForearmR.position.y = -0.32;
     armR.add(upperSleeveR, bareForearmR);
     hips.add(armR);
@@ -549,9 +609,9 @@ export class Punk3DController {
     const legL = new THREE.Group();
     legL.name = 'fb_leg_l';
     legL.position.set(0.13, 0, 0);
-    const pantL = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.78, 8), pantsMat);
+    const pantL = new THREE.Mesh(geos.pant, pantsMat);
     pantL.position.y = -0.39;
-    const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.16, 0.26), shoeMat);
+    const shoeL = new THREE.Mesh(geos.shoe, shoeMat);
     shoeL.position.set(0, -0.86, 0.04);
     legL.add(pantL, shoeL);
     hips.add(legL);
@@ -559,9 +619,9 @@ export class Punk3DController {
     const legR = new THREE.Group();
     legR.name = 'fb_leg_r';
     legR.position.set(-0.13, 0, 0);
-    const pantR = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.78, 8), pantsMat);
+    const pantR = new THREE.Mesh(geos.pant, pantsMat);
     pantR.position.y = -0.39;
-    const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.16, 0.26), shoeMat);
+    const shoeR = new THREE.Mesh(geos.shoe, shoeMat);
     shoeR.position.set(0, -0.86, 0.04);
     legR.add(pantR, shoeR);
     hips.add(legR);
@@ -569,53 +629,61 @@ export class Punk3DController {
     return g;
   }
 
+  private static getOrBuildFallbackClips(): Map<string, { clip: THREE.AnimationClip; loop: boolean }> {
+    if (!this.sharedFallbackClips) {
+      const q = (rx: number, ry: number, rz: number) => {
+        const qq = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
+        return [qq.x, qq.y, qq.z, qq.w];
+      };
+
+      const idleClip = new THREE.AnimationClip('fb_idle', 1.0, [
+        new THREE.QuaternionKeyframeTrack('fb_arm_l.quaternion', [0, 0.5, 1.0], [...q(-0.7, 0, 0), ...q(-0.8, 0, 0), ...q(-0.7, 0, 0)]),
+        new THREE.QuaternionKeyframeTrack('fb_arm_r.quaternion', [0, 0.5, 1.0], [...q(-0.8, 0, 0), ...q(-0.7, 0, 0), ...q(-0.8, 0, 0)])
+      ]);
+
+      const walkClip = new THREE.AnimationClip('fb_walk', 0.8, [
+        new THREE.QuaternionKeyframeTrack('fb_leg_l.quaternion', [0, 0.2, 0.4, 0.6, 0.8], [...q(0,0,0), ...q(-0.5,0,0), ...q(0,0,0), ...q(0.5,0,0), ...q(0,0,0)]),
+        new THREE.QuaternionKeyframeTrack('fb_leg_r.quaternion', [0, 0.2, 0.4, 0.6, 0.8], [...q(0,0,0), ...q(0.5,0,0), ...q(0,0,0), ...q(-0.5,0,0), ...q(0,0,0)]),
+        new THREE.QuaternionKeyframeTrack('fb_arm_l.quaternion', [0, 0.2, 0.4, 0.6, 0.8], [...q(-0.6,0,0), ...q(-0.3,0,0), ...q(-0.6,0,0), ...q(-0.9,0,0), ...q(-0.6,0,0)]),
+        new THREE.QuaternionKeyframeTrack('fb_arm_r.quaternion', [0, 0.2, 0.4, 0.6, 0.8], [...q(-0.6,0,0), ...q(-0.9,0,0), ...q(-0.6,0,0), ...q(-0.3,0,0), ...q(-0.6,0,0)])
+      ]);
+
+      const atkClip = new THREE.AnimationClip('fb_attack', 0.4, [
+        new THREE.QuaternionKeyframeTrack('fb_arm_r.quaternion', [0, 0.12, 0.24, 0.4], [...q(-0.6,0,0), ...q(-0.2,0,0), ...q(-1.55,0,0), ...q(-0.6,0,0)])
+      ]);
+
+      const hitClip = new THREE.AnimationClip('fb_hit', 0.3, [
+        new THREE.QuaternionKeyframeTrack('fb_hips.quaternion', [0, 0.12, 0.3], [...q(0,0,0), ...q(-0.35,0,0), ...q(0,0,0)])
+      ]);
+
+      const koClip = new THREE.AnimationClip('fb_ko', 0.6, [
+        new THREE.QuaternionKeyframeTrack('fb_hips.quaternion', [0, 0.6], [...q(0,0,0), ...q(-1.48,0,0)]),
+        new THREE.VectorKeyframeTrack('fb_hips.position', [0, 0.6], [0, 0.98, 0, 0, 0.22, 0])
+      ]);
+
+      this.sharedFallbackClips = new Map([
+        ['idle', { clip: idleClip, loop: true }],
+        ['walk', { clip: walkClip, loop: true }],
+        ['attack_0', { clip: atkClip, loop: false }],
+        ['attack_1', { clip: atkClip, loop: false }],
+        ['hit', { clip: hitClip, loop: false }],
+        ['ko', { clip: koClip, loop: false }]
+      ]);
+    }
+    return this.sharedFallbackClips;
+  }
+
   private setupFallbackClips(root: THREE.Group): void {
-    const q = (rx: number, ry: number, rz: number) => {
-      const qq = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
-      return [qq.x, qq.y, qq.z, qq.w];
-    };
-
-    const idleClip = new THREE.AnimationClip('fb_idle', 1.0, [
-      new THREE.QuaternionKeyframeTrack('fb_arm_l.quaternion', [0, 0.5, 1.0], [...q(-0.7, 0, 0), ...q(-0.8, 0, 0), ...q(-0.7, 0, 0)]),
-      new THREE.QuaternionKeyframeTrack('fb_arm_r.quaternion', [0, 0.5, 1.0], [...q(-0.8, 0, 0), ...q(-0.7, 0, 0), ...q(-0.8, 0, 0)])
-    ]);
-
-    const walkClip = new THREE.AnimationClip('fb_walk', 0.8, [
-      new THREE.QuaternionKeyframeTrack('fb_leg_l.quaternion', [0, 0.2, 0.4, 0.6, 0.8], [...q(0,0,0), ...q(-0.5,0,0), ...q(0,0,0), ...q(0.5,0,0), ...q(0,0,0)]),
-      new THREE.QuaternionKeyframeTrack('fb_leg_r.quaternion', [0, 0.2, 0.4, 0.6, 0.8], [...q(0,0,0), ...q(0.5,0,0), ...q(0,0,0), ...q(-0.5,0,0), ...q(0,0,0)]),
-      new THREE.QuaternionKeyframeTrack('fb_arm_l.quaternion', [0, 0.2, 0.4, 0.6, 0.8], [...q(-0.6,0,0), ...q(-0.3,0,0), ...q(-0.6,0,0), ...q(-0.9,0,0), ...q(-0.6,0,0)]),
-      new THREE.QuaternionKeyframeTrack('fb_arm_r.quaternion', [0, 0.2, 0.4, 0.6, 0.8], [...q(-0.6,0,0), ...q(-0.9,0,0), ...q(-0.6,0,0), ...q(-0.3,0,0), ...q(-0.6,0,0)])
-    ]);
-
-    const atkClip = new THREE.AnimationClip('fb_attack', 0.4, [
-      new THREE.QuaternionKeyframeTrack('fb_arm_r.quaternion', [0, 0.12, 0.24, 0.4], [...q(-0.6,0,0), ...q(-0.2,0,0), ...q(-1.55,0,0), ...q(-0.6,0,0)])
-    ]);
-
-    const hitClip = new THREE.AnimationClip('fb_hit', 0.3, [
-      new THREE.QuaternionKeyframeTrack('fb_hips.quaternion', [0, 0.12, 0.3], [...q(0,0,0), ...q(-0.35,0,0), ...q(0,0,0)])
-    ]);
-
-    const koClip = new THREE.AnimationClip('fb_ko', 0.6, [
-      new THREE.QuaternionKeyframeTrack('fb_hips.quaternion', [0, 0.6], [...q(0,0,0), ...q(-1.48,0,0)]),
-      new THREE.VectorKeyframeTrack('fb_hips.position', [0, 0.6], [0, 0.98, 0, 0, 0.22, 0])
-    ]);
-
-    const reg = (key: string, clip: THREE.AnimationClip, loop: boolean) => {
-      const act = this.mixer.clipAction(clip, root);
-      if (loop) {
+    const clips = Punk3DController.getOrBuildFallbackClips();
+    for (const [key, entry] of clips.entries()) {
+      const act = this.mixer.clipAction(entry.clip, root);
+      if (entry.loop) {
         act.setLoop(THREE.LoopRepeat, Infinity);
       } else {
         act.setLoop(THREE.LoopOnce, 1);
         act.clampWhenFinished = true;
       }
       this.actions.set(key, act);
-    };
-
-    reg('idle', idleClip, true);
-    reg('walk', walkClip, true);
-    reg('attack_0', atkClip, false);
-    reg('attack_1', atkClip, false);
-    reg('hit', hitClip, false);
-    reg('ko', koClip, false);
+    }
   }
 }

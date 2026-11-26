@@ -2053,9 +2053,35 @@ class AnimationController {
   landingTimer = 0;
   landingDuration = 0.16;
   rigPose = { ...ZERO_RIG_POSE };
+  // Cached scene-graph references for zero-lookup per-frame animation updates
+  cachedAvatarNodes = { resolved: false };
   constructor(bones) {
     this.bones = bones;
     this.defaultHipsY = bones.hips.position.y;
+  }
+  getAvatarNodes() {
+    if (!this.cachedAvatarNodes.resolved) {
+      const avatarGroup = this.bones.root?.getObjectByName("aynur_avatar_group");
+      const rigGroup = avatarGroup?.getObjectByName("aynur_rig_group");
+      this.cachedAvatarNodes = {
+        resolved: true,
+        avatarGroup,
+        avatarPlane: avatarGroup?.getObjectByName("aynur_avatar_plane"),
+        rigGroup,
+        turnFrontMesh: avatarGroup?.getObjectByName("aynur_turn_front_mesh"),
+        torsoGroup: rigGroup?.getObjectByName("aynur_torso_group"),
+        leadUpperArm: rigGroup?.getObjectByName("aynur_lead_upper_arm"),
+        leadForearm: rigGroup?.getObjectByName("aynur_lead_forearm"),
+        rearUpperArm: rigGroup?.getObjectByName("aynur_rear_upper_arm"),
+        rearForearm: rigGroup?.getObjectByName("aynur_rear_forearm"),
+        leadThigh: rigGroup?.getObjectByName("aynur_lead_thigh"),
+        leadShin: rigGroup?.getObjectByName("aynur_lead_shin"),
+        rearThigh: rigGroup?.getObjectByName("aynur_rear_thigh"),
+        rearShin: rigGroup?.getObjectByName("aynur_rear_shin"),
+        groundShadow: rigGroup?.getObjectByName("aynur_ground_shadow")
+      };
+    }
+    return this.cachedAvatarNodes;
   }
   setLocomotionContext(ctx) {
     if (!this.wasGrounded && ctx.isGrounded) {
@@ -2170,15 +2196,16 @@ class AnimationController {
     return Math.max(0, 1 - recP * recP);
   }
   updateAynurArticulatedRig(rigGroup, t, dt) {
-    const torsoGroup = rigGroup.getObjectByName("aynur_torso_group");
-    const leadUpperArm = rigGroup.getObjectByName("aynur_lead_upper_arm");
-    const leadForearm = rigGroup.getObjectByName("aynur_lead_forearm");
-    const rearUpperArm = rigGroup.getObjectByName("aynur_rear_upper_arm");
-    const rearForearm = rigGroup.getObjectByName("aynur_rear_forearm");
-    const leadThigh = rigGroup.getObjectByName("aynur_lead_thigh");
-    const leadShin = rigGroup.getObjectByName("aynur_lead_shin");
-    const rearThigh = rigGroup.getObjectByName("aynur_rear_thigh");
-    const rearShin = rigGroup.getObjectByName("aynur_rear_shin");
+    const nodes = this.getAvatarNodes();
+    const torsoGroup = nodes.torsoGroup;
+    const leadUpperArm = nodes.leadUpperArm;
+    const leadForearm = nodes.leadForearm;
+    const rearUpperArm = nodes.rearUpperArm;
+    const rearForearm = nodes.rearForearm;
+    const leadThigh = nodes.leadThigh;
+    const leadShin = nodes.leadShin;
+    const rearThigh = nodes.rearThigh;
+    const rearShin = nodes.rearShin;
     if (!torsoGroup || !leadUpperArm || !leadForearm || !rearUpperArm || !rearForearm || !leadThigh || !leadShin || !rearThigh || !rearShin) {
       return;
     }
@@ -2446,7 +2473,7 @@ class AnimationController {
     leadShin.rotation.set(0, 0, p.leadShinRot);
     rearThigh.rotation.set(0, 0, p.rearThighRot);
     rearShin.rotation.set(0, 0, p.rearShinRot);
-    const groundShadow = rigGroup.getObjectByName("aynur_ground_shadow");
+    const groundShadow = nodes.groundShadow;
     if (groundShadow) {
       const h = Math.max(0, this.locoCtx.posY);
       groundShadow.position.y = -h - p.rigY + 0.015;
@@ -2455,11 +2482,12 @@ class AnimationController {
     }
   }
   updateAvatarSprite(t, dt = 0.016) {
-    const avatarGroup = this.bones.root?.getObjectByName("aynur_avatar_group");
+    const nodes = this.getAvatarNodes();
+    const avatarGroup = nodes.avatarGroup;
     if (!avatarGroup) return;
-    const avatarPlane = avatarGroup.getObjectByName("aynur_avatar_plane");
-    const rigGroup = avatarGroup.getObjectByName("aynur_rig_group");
-    const turnFrontMesh = avatarGroup.getObjectByName("aynur_turn_front_mesh");
+    const avatarPlane = nodes.avatarPlane;
+    const rigGroup = nodes.rigGroup;
+    const turnFrontMesh = nodes.turnFrontMesh;
     const dir = rigGroup ? this.visualFacingTarget : avatarGroup.scale.x < 0 ? -1 : 1;
     const appliedFacingScaleX = rigGroup ? this.visualFacingCurrent : dir;
     if (rigGroup && turnFrontMesh && turnFrontMesh.userData.frontReady && this.getTurnPhase() === "front_bridge" && this.isAynurPilotedState(this.currentState)) {
@@ -4770,6 +4798,8 @@ class Punk3DController {
   static sharedClips = /* @__PURE__ */ new Map();
   static preloadPromise = null;
   static fabricTexture = null;
+  static sharedFallbackGeos = null;
+  static sharedFallbackClips = null;
   root;
   mixer;
   currentState = "idle";
@@ -4782,6 +4812,7 @@ class Punk3DController {
   attackAlternate = 0;
   guardBones = {};
   tintMaterials = [];
+  isHitFlashing = false;
   disposed = false;
   constructor(initialFacing = -1) {
     this.root = new THREE.Group();
@@ -4792,6 +4823,11 @@ class Punk3DController {
     this.modelContainer.name = "punk_3d_model_container";
     this.modelContainer.rotation.y = this.currentYaw;
     this.root.add(this.modelContainer);
+    if (Punk3DController.templateScene && Punk3DController.sharedClips.size > 0) {
+      this.mixer = new THREE.AnimationMixer(this.modelContainer);
+      this.upgradeToClonedGLTF();
+      return;
+    }
     const fallbackGroup = this.buildVolumetricFallbackPunk();
     this.modelContainer.add(fallbackGroup);
     this.mixer = new THREE.AnimationMixer(fallbackGroup);
@@ -4799,7 +4835,7 @@ class Punk3DController {
     this.playState("idle", true);
     if (typeof document !== "undefined" && typeof document.createElementNS === "function") {
       Punk3DController.preloadAssets().then((ready) => {
-        if (ready && !this.disposed) {
+        if (ready && !this.disposed && !this.isUsingGLTF) {
           this.upgradeToClonedGLTF();
         }
       });
@@ -5007,7 +5043,7 @@ class Punk3DController {
     cloned.name = "punk_quaternius_clone";
     cloned.scale.set(1.14, 1.14, 1.14);
     const fabricBump = Punk3DController.getFabricBumpTexture();
-    this.tintMaterials = [];
+    this.disposeTintMaterials();
     cloned.traverse((child) => {
       if (child.isMesh) {
         const mesh = child;
@@ -5039,7 +5075,10 @@ class Punk3DController {
       lowerArmR: cloned.getObjectByName("lowerarm_r"),
       spine: cloned.getObjectByName("spine_02")
     };
-    this.mixer.stopAllAction();
+    if (this.mixer) {
+      this.mixer.stopAllAction();
+      this.mixer.uncacheRoot(this.mixer.getRoot());
+    }
     this.modelContainer.clear();
     this.modelContainer.add(cloned);
     this.mixer = new THREE.AnimationMixer(cloned);
@@ -5099,6 +5138,8 @@ class Punk3DController {
     this.activeAction = nextAction;
   }
   setHitFlash(active) {
+    if (this.isHitFlashing === active) return;
+    this.isHitFlashing = active;
     for (const item of this.tintMaterials) {
       if (active) {
         item.mat.color.setHex(16742263);
@@ -5143,12 +5184,44 @@ class Punk3DController {
       this.modelContainer.rotation.y = this.currentYaw;
     }
   }
+  disposeTintMaterials() {
+    for (const item of this.tintMaterials) {
+      item.mat.dispose();
+    }
+    this.tintMaterials = [];
+    this.isHitFlashing = false;
+  }
   dispose() {
+    if (this.disposed) return;
     this.disposed = true;
-    this.mixer.stopAllAction();
+    if (this.mixer) {
+      this.mixer.stopAllAction();
+      this.mixer.uncacheRoot(this.mixer.getRoot());
+    }
+    this.actions.clear();
+    this.activeAction = null;
+    this.disposeTintMaterials();
+    this.modelContainer.clear();
   }
   // --- VOLUMETRIC ARTICULATED 3D FALLBACK (Before async GLTF resolve or in headless Node tests) ---
+  static getOrBuildFallbackGeometries() {
+    if (!this.sharedFallbackGeos) {
+      this.sharedFallbackGeos = {
+        torso: new THREE.BoxGeometry(0.44, 0.52, 0.26),
+        scarf: new THREE.TorusGeometry(0.14, 0.045, 8, 14),
+        head: new THREE.SphereGeometry(0.16, 12, 12),
+        hair: new THREE.ConeGeometry(0.17, 0.22, 7),
+        sleeveL: new THREE.CylinderGeometry(0.07, 0.06, 0.48, 8),
+        upperSleeveR: new THREE.CylinderGeometry(0.075, 0.07, 0.24, 8),
+        bareForearmR: new THREE.CylinderGeometry(0.058, 0.05, 0.24, 8),
+        pant: new THREE.CylinderGeometry(0.095, 0.075, 0.78, 8),
+        shoe: new THREE.BoxGeometry(0.15, 0.16, 0.26)
+      };
+    }
+    return this.sharedFallbackGeos;
+  }
   buildVolumetricFallbackPunk() {
+    const geos = Punk3DController.getOrBuildFallbackGeometries();
     const g = new THREE.Group();
     g.name = "punk_volumetric_fallback";
     const skinMat = new THREE.MeshStandardMaterial({ color: 15843995, roughness: 0.6 });
@@ -5164,97 +5237,105 @@ class Punk3DController {
     hips.name = "fb_hips";
     hips.position.set(0, 0.98, 0);
     g.add(hips);
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.26), jacketMat);
+    const torso = new THREE.Mesh(geos.torso, jacketMat);
     torso.name = "fb_torso";
     torso.position.set(0, 0.28, 0);
     hips.add(torso);
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.045, 8, 14), scarfMat);
+    const scarf = new THREE.Mesh(geos.scarf, scarfMat);
     scarf.rotation.x = Math.PI * 0.5;
     scarf.position.set(0, 0.56, 0.02);
     hips.add(scarf);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), skinMat);
+    const head = new THREE.Mesh(geos.head, skinMat);
     head.position.set(0, 0.72, 0);
     hips.add(head);
-    const hair = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.22, 7), hairMat);
+    const hair = new THREE.Mesh(geos.hair, hairMat);
     hair.position.set(0, 0.86, -0.01);
     hips.add(hair);
     const armL = new THREE.Group();
     armL.name = "fb_arm_l";
     armL.position.set(0.28, 0.48, 0);
-    const sleeveL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.48, 8), jacketMat);
+    const sleeveL = new THREE.Mesh(geos.sleeveL, jacketMat);
     sleeveL.position.y = -0.22;
     armL.add(sleeveL);
     hips.add(armL);
     const armR = new THREE.Group();
     armR.name = "fb_arm_r";
     armR.position.set(-0.28, 0.48, 0);
-    const upperSleeveR = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.07, 0.24, 8), jacketMat);
+    const upperSleeveR = new THREE.Mesh(geos.upperSleeveR, jacketMat);
     upperSleeveR.position.y = -0.1;
-    const bareForearmR = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.05, 0.24, 8), skinMat);
+    const bareForearmR = new THREE.Mesh(geos.bareForearmR, skinMat);
     bareForearmR.position.y = -0.32;
     armR.add(upperSleeveR, bareForearmR);
     hips.add(armR);
     const legL = new THREE.Group();
     legL.name = "fb_leg_l";
     legL.position.set(0.13, 0, 0);
-    const pantL = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.78, 8), pantsMat);
+    const pantL = new THREE.Mesh(geos.pant, pantsMat);
     pantL.position.y = -0.39;
-    const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.16, 0.26), shoeMat);
+    const shoeL = new THREE.Mesh(geos.shoe, shoeMat);
     shoeL.position.set(0, -0.86, 0.04);
     legL.add(pantL, shoeL);
     hips.add(legL);
     const legR = new THREE.Group();
     legR.name = "fb_leg_r";
     legR.position.set(-0.13, 0, 0);
-    const pantR = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.78, 8), pantsMat);
+    const pantR = new THREE.Mesh(geos.pant, pantsMat);
     pantR.position.y = -0.39;
-    const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.16, 0.26), shoeMat);
+    const shoeR = new THREE.Mesh(geos.shoe, shoeMat);
     shoeR.position.set(0, -0.86, 0.04);
     legR.add(pantR, shoeR);
     hips.add(legR);
     return g;
   }
+  static getOrBuildFallbackClips() {
+    if (!this.sharedFallbackClips) {
+      const q = (rx, ry, rz) => {
+        const qq = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
+        return [qq.x, qq.y, qq.z, qq.w];
+      };
+      const idleClip = new THREE.AnimationClip("fb_idle", 1, [
+        new THREE.QuaternionKeyframeTrack("fb_arm_l.quaternion", [0, 0.5, 1], [...q(-0.7, 0, 0), ...q(-0.8, 0, 0), ...q(-0.7, 0, 0)]),
+        new THREE.QuaternionKeyframeTrack("fb_arm_r.quaternion", [0, 0.5, 1], [...q(-0.8, 0, 0), ...q(-0.7, 0, 0), ...q(-0.8, 0, 0)])
+      ]);
+      const walkClip = new THREE.AnimationClip("fb_walk", 0.8, [
+        new THREE.QuaternionKeyframeTrack("fb_leg_l.quaternion", [0, 0.2, 0.4, 0.6, 0.8], [...q(0, 0, 0), ...q(-0.5, 0, 0), ...q(0, 0, 0), ...q(0.5, 0, 0), ...q(0, 0, 0)]),
+        new THREE.QuaternionKeyframeTrack("fb_leg_r.quaternion", [0, 0.2, 0.4, 0.6, 0.8], [...q(0, 0, 0), ...q(0.5, 0, 0), ...q(0, 0, 0), ...q(-0.5, 0, 0), ...q(0, 0, 0)]),
+        new THREE.QuaternionKeyframeTrack("fb_arm_l.quaternion", [0, 0.2, 0.4, 0.6, 0.8], [...q(-0.6, 0, 0), ...q(-0.3, 0, 0), ...q(-0.6, 0, 0), ...q(-0.9, 0, 0), ...q(-0.6, 0, 0)]),
+        new THREE.QuaternionKeyframeTrack("fb_arm_r.quaternion", [0, 0.2, 0.4, 0.6, 0.8], [...q(-0.6, 0, 0), ...q(-0.9, 0, 0), ...q(-0.6, 0, 0), ...q(-0.3, 0, 0), ...q(-0.6, 0, 0)])
+      ]);
+      const atkClip = new THREE.AnimationClip("fb_attack", 0.4, [
+        new THREE.QuaternionKeyframeTrack("fb_arm_r.quaternion", [0, 0.12, 0.24, 0.4], [...q(-0.6, 0, 0), ...q(-0.2, 0, 0), ...q(-1.55, 0, 0), ...q(-0.6, 0, 0)])
+      ]);
+      const hitClip = new THREE.AnimationClip("fb_hit", 0.3, [
+        new THREE.QuaternionKeyframeTrack("fb_hips.quaternion", [0, 0.12, 0.3], [...q(0, 0, 0), ...q(-0.35, 0, 0), ...q(0, 0, 0)])
+      ]);
+      const koClip = new THREE.AnimationClip("fb_ko", 0.6, [
+        new THREE.QuaternionKeyframeTrack("fb_hips.quaternion", [0, 0.6], [...q(0, 0, 0), ...q(-1.48, 0, 0)]),
+        new THREE.VectorKeyframeTrack("fb_hips.position", [0, 0.6], [0, 0.98, 0, 0, 0.22, 0])
+      ]);
+      this.sharedFallbackClips = /* @__PURE__ */ new Map([
+        ["idle", { clip: idleClip, loop: true }],
+        ["walk", { clip: walkClip, loop: true }],
+        ["attack_0", { clip: atkClip, loop: false }],
+        ["attack_1", { clip: atkClip, loop: false }],
+        ["hit", { clip: hitClip, loop: false }],
+        ["ko", { clip: koClip, loop: false }]
+      ]);
+    }
+    return this.sharedFallbackClips;
+  }
   setupFallbackClips(root) {
-    const q = (rx, ry, rz) => {
-      const qq = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
-      return [qq.x, qq.y, qq.z, qq.w];
-    };
-    const idleClip = new THREE.AnimationClip("fb_idle", 1, [
-      new THREE.QuaternionKeyframeTrack("fb_arm_l.quaternion", [0, 0.5, 1], [...q(-0.7, 0, 0), ...q(-0.8, 0, 0), ...q(-0.7, 0, 0)]),
-      new THREE.QuaternionKeyframeTrack("fb_arm_r.quaternion", [0, 0.5, 1], [...q(-0.8, 0, 0), ...q(-0.7, 0, 0), ...q(-0.8, 0, 0)])
-    ]);
-    const walkClip = new THREE.AnimationClip("fb_walk", 0.8, [
-      new THREE.QuaternionKeyframeTrack("fb_leg_l.quaternion", [0, 0.2, 0.4, 0.6, 0.8], [...q(0, 0, 0), ...q(-0.5, 0, 0), ...q(0, 0, 0), ...q(0.5, 0, 0), ...q(0, 0, 0)]),
-      new THREE.QuaternionKeyframeTrack("fb_leg_r.quaternion", [0, 0.2, 0.4, 0.6, 0.8], [...q(0, 0, 0), ...q(0.5, 0, 0), ...q(0, 0, 0), ...q(-0.5, 0, 0), ...q(0, 0, 0)]),
-      new THREE.QuaternionKeyframeTrack("fb_arm_l.quaternion", [0, 0.2, 0.4, 0.6, 0.8], [...q(-0.6, 0, 0), ...q(-0.3, 0, 0), ...q(-0.6, 0, 0), ...q(-0.9, 0, 0), ...q(-0.6, 0, 0)]),
-      new THREE.QuaternionKeyframeTrack("fb_arm_r.quaternion", [0, 0.2, 0.4, 0.6, 0.8], [...q(-0.6, 0, 0), ...q(-0.9, 0, 0), ...q(-0.6, 0, 0), ...q(-0.3, 0, 0), ...q(-0.6, 0, 0)])
-    ]);
-    const atkClip = new THREE.AnimationClip("fb_attack", 0.4, [
-      new THREE.QuaternionKeyframeTrack("fb_arm_r.quaternion", [0, 0.12, 0.24, 0.4], [...q(-0.6, 0, 0), ...q(-0.2, 0, 0), ...q(-1.55, 0, 0), ...q(-0.6, 0, 0)])
-    ]);
-    const hitClip = new THREE.AnimationClip("fb_hit", 0.3, [
-      new THREE.QuaternionKeyframeTrack("fb_hips.quaternion", [0, 0.12, 0.3], [...q(0, 0, 0), ...q(-0.35, 0, 0), ...q(0, 0, 0)])
-    ]);
-    const koClip = new THREE.AnimationClip("fb_ko", 0.6, [
-      new THREE.QuaternionKeyframeTrack("fb_hips.quaternion", [0, 0.6], [...q(0, 0, 0), ...q(-1.48, 0, 0)]),
-      new THREE.VectorKeyframeTrack("fb_hips.position", [0, 0.6], [0, 0.98, 0, 0, 0.22, 0])
-    ]);
-    const reg = (key, clip, loop) => {
-      const act = this.mixer.clipAction(clip, root);
-      if (loop) {
+    const clips = Punk3DController.getOrBuildFallbackClips();
+    for (const [key, entry] of clips.entries()) {
+      const act = this.mixer.clipAction(entry.clip, root);
+      if (entry.loop) {
         act.setLoop(THREE.LoopRepeat, Infinity);
       } else {
         act.setLoop(THREE.LoopOnce, 1);
         act.clampWhenFinished = true;
       }
       this.actions.set(key, act);
-    };
-    reg("idle", idleClip, true);
-    reg("walk", walkClip, true);
-    reg("attack_0", atkClip, false);
-    reg("attack_1", atkClip, false);
-    reg("hit", hitClip, false);
-    reg("ko", koClip, false);
+    }
   }
 }
 
@@ -5421,6 +5502,11 @@ class CareerMode {
   entityGroup;
   weaponVisualMesh = null;
   builtWeaponType = null;
+  playerAvatarGroup;
+  playerRigGroup;
+  playerTurnFrontMesh;
+  playerRigGrip;
+  playerFallbackGrip;
   policeStrobeMesh = null;
   policeStrobeTime = 0;
   playerAttackHitIds = /* @__PURE__ */ new Set();
@@ -5435,6 +5521,70 @@ class CareerMode {
   };
   static textureCache = /* @__PURE__ */ new Map();
   static externalEnemyTextures = /* @__PURE__ */ new Map();
+  static sharedAssets = null;
+  static getSharedAssets() {
+    if (!this.sharedAssets) {
+      const pickupRingGeo = new THREE.RingGeometry(0.32, 0.44, 16);
+      const bossWindupRingGeo = new THREE.RingGeometry(0.62, 0.8, 24);
+      this.sharedAssets = {
+        crateBoxGeo: new THREE.BoxGeometry(0.95, 0.95, 0.95),
+        crateBoxMat: new THREE.MeshStandardMaterial({ color: 9584654, roughness: 0.85 }),
+        crateBandGeo: new THREE.BoxGeometry(0.99, 0.16, 0.99),
+        crateBandMat: new THREE.MeshStandardMaterial({ color: 16096779, roughness: 0.5, metalness: 0.3 }),
+        pickupPipeGeo: new THREE.CylinderGeometry(0.07, 0.07, 0.95, 8),
+        pickupPipeMat: new THREE.MeshBasicMaterial({ color: 9684477 }),
+        pickupPipeRingMat: new THREE.MeshBasicMaterial({ color: 3718648, side: THREE.DoubleSide }),
+        pickupKnifeGeo: new THREE.BoxGeometry(0.62, 0.14, 0.06),
+        pickupKnifeMat: new THREE.MeshBasicMaterial({ color: 16638023 }),
+        pickupKnifeRingMat: new THREE.MeshBasicMaterial({ color: 16436245, side: THREE.DoubleSide }),
+        pickupRingGeo,
+        heldPipeShaftGeo: new THREE.CylinderGeometry(0.042, 0.042, 0.96, 10),
+        heldPipeShaftMat: new THREE.MeshStandardMaterial({ color: 13358561, metalness: 0.85, roughness: 0.25 }),
+        heldPipeGripGeo: new THREE.CylinderGeometry(0.047, 0.047, 0.22, 10),
+        heldPipeGripMat: new THREE.MeshStandardMaterial({ color: 1976635, roughness: 0.85 }),
+        heldPipeCapGeo: new THREE.CylinderGeometry(0.048, 0.048, 0.06, 10),
+        heldPipeCapMat: new THREE.MeshStandardMaterial({ color: 9741240, metalness: 0.9, roughness: 0.2 }),
+        heldKnifeHandleGeo: new THREE.BoxGeometry(0.16, 0.055, 0.045),
+        heldKnifeHandleMat: new THREE.MeshStandardMaterial({ color: 1976635, roughness: 0.8 }),
+        heldKnifeGuardGeo: new THREE.BoxGeometry(0.03, 0.13, 0.055),
+        heldKnifeGuardMat: new THREE.MeshStandardMaterial({ color: 16096779, metalness: 0.7, roughness: 0.3 }),
+        heldKnifeBladeGeo: new THREE.BoxGeometry(0.38, 0.085, 0.025),
+        heldKnifeBladeMat: new THREE.MeshStandardMaterial({ color: 15857145, metalness: 0.92, roughness: 0.14 }),
+        officerPlaneGeo: new THREE.PlaneGeometry(1.45, 2.05),
+        officerMuzzleGeo: new THREE.SphereGeometry(0.18, 8, 8),
+        officerMuzzleMat: new THREE.MeshBasicMaterial({ color: 16707722 }),
+        tracerUnitGeo: new THREE.BoxGeometry(1, 0.05, 0.05),
+        tracerMat: new THREE.MeshBasicMaterial({ color: 16707722 }),
+        enemySpriteGeos: /* @__PURE__ */ new Map(),
+        enemyShadowGeos: /* @__PURE__ */ new Map(),
+        enemyShadowMat: new THREE.MeshBasicMaterial({
+          color: 329485,
+          transparent: true,
+          opacity: 0.42,
+          depthWrite: false
+        }),
+        bossWindupRingGeo,
+        bossWindupRingMatRed: new THREE.MeshBasicMaterial({
+          color: 15680580,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.78
+        }),
+        bossWindupRingMatAmber: new THREE.MeshBasicMaterial({
+          color: 16096779,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.78
+        }),
+        enemyHpBgGeo: new THREE.PlaneGeometry(0.94, 0.1),
+        enemyHpBgMat: new THREE.MeshBasicMaterial({ color: 988970, side: THREE.DoubleSide }),
+        enemyHpFillGeo: new THREE.PlaneGeometry(0.9, 0.07),
+        enemyHpFillMatNormal: new THREE.MeshBasicMaterial({ color: 15680580, side: THREE.DoubleSide }),
+        enemyHpFillMatBoss: new THREE.MeshBasicMaterial({ color: 16096779, side: THREE.DoubleSide })
+      };
+    }
+    return this.sharedAssets;
+  }
   // In-memory fallback when localStorage is unavailable (e.g. headless Node tests)
   static memoryProgress = {
     version: 1,
@@ -5544,14 +5694,26 @@ class CareerMode {
     this.attachPlayerWeaponVisual();
     this.resetMission();
   }
+  disposeEnemy(e) {
+    e.punk3d?.dispose();
+    if (e.spriteMesh && e.spriteMesh.material) {
+      e.spriteMesh.material.dispose();
+    }
+    this.entityGroup.remove(e.mesh);
+  }
   resetMission() {
     for (const e of this.enemies) {
-      e.punk3d?.dispose();
-      this.entityGroup.remove(e.mesh);
+      this.disposeEnemy(e);
     }
     for (const c of this.crates) this.entityGroup.remove(c.mesh);
     for (const p of this.pickups) this.entityGroup.remove(p.mesh);
-    for (const o of this.officers) this.entityGroup.remove(o.mesh);
+    for (const o of this.officers) {
+      const plane = o.mesh.children[0];
+      if (plane && plane.material) {
+        plane.material.dispose();
+      }
+      this.entityGroup.remove(o.mesh);
+    }
     for (const t of this.tracers) this.entityGroup.remove(t.mesh);
     this.enemies = [];
     this.crates = [];
@@ -5687,9 +5849,7 @@ class CareerMode {
         const newFacing = dx > 0 ? 1 : -1;
         if (p.facing !== newFacing) {
           p.facing = newFacing;
-          const avatarGroup = p.root.getObjectByName("aynur_avatar_group");
-          const rigGroup = avatarGroup?.getObjectByName("aynur_rig_group");
-          if (avatarGroup && rigGroup) {
+          if (this.playerAvatarGroup && this.playerRigGroup) {
             p.root.rotation.y = 0;
             p.anim.triggerVisualTurn(p.facing);
           } else {
@@ -6078,8 +6238,14 @@ class CareerMode {
         this.spawnWave(wave);
       }
     } else {
-      const aliveCount = this.enemies.filter((e) => !e.isKO).length;
-      if (aliveCount === 0) {
+      let hasAlive = false;
+      for (let i = 0; i < this.enemies.length; i++) {
+        if (!this.enemies[i].isKO) {
+          hasAlive = true;
+          break;
+        }
+      }
+      if (!hasAlive) {
         this.waveActive = false;
         this.waveClearedCount++;
         this.score += wave.isBoss ? 1e3 : 250;
@@ -6189,8 +6355,7 @@ class CareerMode {
     enemy.isAttacking = false;
     enemy.attackWindup = 0;
     enemy.attackRecoveryTimer = 0;
-    const windupRing = enemy.mesh.getObjectByName("boss_windup_ring");
-    if (windupRing) windupRing.visible = false;
+    if (enemy.windupRingMesh) enemy.windupRingMesh.visible = false;
     this.score += 25;
     this.audio.playPunchImpact(damage >= 16);
     this.vfx.spawnHitSparks(new THREE.Vector3(enemy.x, 1.15, enemy.z), damage >= 20 ? 16729344 : 16770560, 12);
@@ -6253,6 +6418,10 @@ class CareerMode {
     }
     if (this.backupActiveTimer <= 0) {
       for (const o of this.officers) {
+        const plane = o.mesh.children[0];
+        if (plane && plane.material) {
+          plane.material.dispose();
+        }
         this.entityGroup.remove(o.mesh);
       }
       this.officers = [];
@@ -6261,7 +6430,6 @@ class CareerMode {
       }
       return;
     }
-    const livingEnemies = this.enemies.filter((e) => !e.isKO);
     for (let idx = 0; idx < this.officers.length; idx++) {
       const officer = this.officers[idx];
       if (officer.muzzleTimer > 0) {
@@ -6274,7 +6442,9 @@ class CareerMode {
       officer.z += (desiredZ - officer.z) * Math.min(1, dt * 3.2);
       let nearest = null;
       let nearestDist = 11.5;
-      for (const enemy of livingEnemies) {
+      for (let eIdx = 0; eIdx < this.enemies.length; eIdx++) {
+        const enemy = this.enemies[eIdx];
+        if (enemy.isKO) continue;
         const d = Math.hypot(enemy.x - officer.x, enemy.z - officer.z);
         if (d < nearestDist) {
           nearestDist = d;
@@ -6303,9 +6473,9 @@ class CareerMode {
     const dy = y2 - y1;
     const dz = z2 - z1;
     const len = Math.max(0.2, Math.hypot(dx, dy, dz));
-    const geo = new THREE.BoxGeometry(len, 0.05, 0.05);
-    const mat = new THREE.MeshBasicMaterial({ color: 16707722 });
-    const mesh = new THREE.Mesh(geo, mat);
+    const shared = CareerMode.getSharedAssets();
+    const mesh = new THREE.Mesh(shared.tracerUnitGeo, shared.tracerMat);
+    mesh.scale.set(len, 1, 1);
     mesh.position.set((x1 + x2) * 0.5, (y1 + y2) * 0.5, (z1 + z2) * 0.5);
     mesh.rotation.y = -Math.atan2(dz, dx);
     this.entityGroup.add(mesh);
@@ -6343,8 +6513,7 @@ class CareerMode {
           e.mesh.position.y = Math.max(-0.2, e.mesh.position.y - dt * 0.5);
         }
         if (e.koTimer <= 0) {
-          e.punk3d?.dispose();
-          this.entityGroup.remove(e.mesh);
+          this.disposeEnemy(e);
           this.enemies.splice(i, 1);
         }
         continue;
@@ -6353,11 +6522,8 @@ class CareerMode {
         e.hitFlashTimer = Math.max(0, e.hitFlashTimer - dt);
         if (e.punk3d) {
           e.punk3d.setHitFlash(e.hitFlashTimer > 0);
-        } else {
-          const sprite = e.mesh.getObjectByName("enemy_sprite");
-          if (sprite) {
-            sprite.material.color.setHex(e.hitFlashTimer > 0 ? 16751001 : 16777215);
-          }
+        } else if (e.spriteMesh) {
+          e.spriteMesh.material.color.setHex(e.hitFlashTimer > 0 ? 16751001 : 16777215);
         }
       }
       e.moveVx = 0;
@@ -6375,8 +6541,8 @@ class CareerMode {
         const dz = this.playerZ - e.z;
         e.facing = dx >= 0 ? 1 : -1;
         const isBoss = CareerMode.isBossArchetype(e.archetype);
-        const sprite = e.mesh.getObjectByName("enemy_sprite");
-        const windupRing = e.mesh.getObjectByName("boss_windup_ring");
+        const sprite = e.spriteMesh;
+        const windupRing = e.windupRingMesh;
         if (e.attackCooldown > 0) {
           e.attackCooldown = Math.max(0, e.attackCooldown - dt);
         }
@@ -6495,22 +6661,23 @@ class CareerMode {
         const isMoving = Math.hypot(e.moveVx, e.moveVz) > 0.12;
         const walkBob = e.hitStunTimer <= 0 && !e.isAttacking && isMoving ? Math.abs(Math.sin(e.animTime * 8.5)) * 0.05 : 0;
         e.mesh.position.set(e.x, e.y + walkBob, e.z);
-        const sprite = e.mesh.getObjectByName("enemy_sprite");
-        if (sprite) {
-          sprite.scale.x = e.facing;
+        if (e.spriteMesh) {
+          e.spriteMesh.scale.x = e.facing;
         }
       }
     }
   }
   resolveSoftOverlap() {
-    const alive = this.enemies.filter((e) => !e.isKO);
     const minDist = 0.82;
     const minX = this.scrollMinX + 0.6;
     const maxX = this.scrollMaxX - 0.6;
-    for (let i = 0; i < alive.length; i++) {
-      for (let j = i + 1; j < alive.length; j++) {
-        const a = alive[i];
-        const b = alive[j];
+    const n = this.enemies.length;
+    for (let i = 0; i < n; i++) {
+      const a = this.enemies[i];
+      if (a.isKO) continue;
+      for (let j = i + 1; j < n; j++) {
+        const b = this.enemies[j];
+        if (b.isKO) continue;
         if (Math.abs(a.z - b.z) > 0.65) continue;
         const dx = b.x - a.x;
         const absDx = Math.abs(dx);
@@ -6529,7 +6696,9 @@ class CareerMode {
       }
     }
     if (this.player.position.y < 0.7) {
-      for (const e of alive) {
+      for (let i = 0; i < n; i++) {
+        const e = this.enemies[i];
+        if (e.isKO) continue;
         if (Math.abs(e.z - this.playerZ) > 0.58) continue;
         const dx = e.x - this.player.position.x;
         const absDx = Math.abs(dx);
@@ -6548,13 +6717,22 @@ class CareerMode {
         }
       }
     }
-    for (const e of alive) {
+    for (let i = 0; i < n; i++) {
+      const e = this.enemies[i];
+      if (e.isKO) continue;
       e.mesh.position.x = e.x;
       e.mesh.position.z = e.z;
     }
   }
   getHUDState() {
-    const activeBoss = this.enemies.find((e) => CareerMode.isBossArchetype(e.archetype) && !e.isKO) || null;
+    let activeBoss = null;
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (!e.isKO && CareerMode.isBossArchetype(e.archetype)) {
+        activeBoss = e;
+        break;
+      }
+    }
     const waves = this.missionDef.waves;
     const waveDef = waves[Math.min(this.currentWaveIdx, waves.length - 1)];
     return {
@@ -6739,7 +6917,12 @@ class CareerMode {
     const group = new THREE.Group();
     group.name = "career_held_weapon";
     group.visible = false;
-    const handGrip = this.player.root.getObjectByName("aynur_weapon_grip") || this.player.meshResult.bones.rightHand || this.player.root;
+    this.playerAvatarGroup = this.player.root.getObjectByName("aynur_avatar_group");
+    this.playerRigGroup = this.playerAvatarGroup?.getObjectByName("aynur_rig_group");
+    this.playerTurnFrontMesh = this.playerAvatarGroup?.getObjectByName("aynur_turn_front_mesh");
+    this.playerRigGrip = this.playerRigGroup?.getObjectByName("aynur_weapon_grip");
+    this.playerFallbackGrip = this.playerAvatarGroup?.getObjectByName("aynur_fallback_weapon_grip");
+    const handGrip = this.playerRigGrip || this.player.meshResult.bones.rightHand || this.player.root;
     handGrip.add(group);
     this.weaponVisualMesh = group;
     this.builtWeaponType = null;
@@ -6748,16 +6931,17 @@ class CareerMode {
     this.player.forceLeadPunchHand = this.weapon !== null;
     if (!this.weaponVisualMesh) return;
     if (!this.weapon) {
-      this.weaponVisualMesh.visible = false;
-      this.weaponVisualMesh.clear();
-      this.builtWeaponType = null;
+      if (this.weaponVisualMesh.visible || this.builtWeaponType !== null) {
+        this.weaponVisualMesh.visible = false;
+        this.weaponVisualMesh.clear();
+        this.builtWeaponType = null;
+      }
       return;
     }
-    const avatarGroup = this.player.root.getObjectByName("aynur_avatar_group");
-    const rigGroup = avatarGroup?.getObjectByName("aynur_rig_group");
-    const turnFrontMesh = avatarGroup?.getObjectByName("aynur_turn_front_mesh");
-    const rigGrip = rigGroup?.getObjectByName("aynur_weapon_grip");
-    const fallbackGrip = avatarGroup?.getObjectByName("aynur_fallback_weapon_grip");
+    const rigGroup = this.playerRigGroup;
+    const turnFrontMesh = this.playerTurnFrontMesh;
+    const rigGrip = this.playerRigGrip;
+    const fallbackGrip = this.playerFallbackGrip;
     const rigCfg = Aynur2DRig.getRigConfig(this.player.config.id);
     const gripCfg = rigGrip?.userData.weaponGripConfig || rigCfg.weaponGrip;
     const useFallbackAnchor = !rigGrip || rigGroup && !rigGroup.visible;
@@ -6773,40 +6957,23 @@ class CareerMode {
     }
     if (this.builtWeaponType !== this.weapon.type || this.weaponVisualMesh.children.length === 0) {
       this.weaponVisualMesh.clear();
+      const shared = CareerMode.getSharedAssets();
       const isPipe = this.weapon.type === "pipe";
       const propGroup = new THREE.Group();
       propGroup.name = isPipe ? "held_pipe_prop" : "held_knife_prop";
       if (isPipe) {
-        const pipeShaft = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.042, 0.042, 0.96, 10),
-          new THREE.MeshStandardMaterial({ color: 13358561, metalness: 0.85, roughness: 0.25 })
-        );
-        const gripTape = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.047, 0.047, 0.22, 10),
-          new THREE.MeshStandardMaterial({ color: 1976635, roughness: 0.85 })
-        );
+        const pipeShaft = new THREE.Mesh(shared.heldPipeShaftGeo, shared.heldPipeShaftMat);
+        const gripTape = new THREE.Mesh(shared.heldPipeGripGeo, shared.heldPipeGripMat);
         gripTape.position.y = -0.24;
-        const tipCap = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.048, 0.048, 0.06, 10),
-          new THREE.MeshStandardMaterial({ color: 9741240, metalness: 0.9, roughness: 0.2 })
-        );
+        const tipCap = new THREE.Mesh(shared.heldPipeCapGeo, shared.heldPipeCapMat);
         tipCap.position.y = 0.46;
         propGroup.add(pipeShaft, gripTape, tipCap);
       } else {
-        const handle = new THREE.Mesh(
-          new THREE.BoxGeometry(0.16, 0.055, 0.045),
-          new THREE.MeshStandardMaterial({ color: 1976635, roughness: 0.8 })
-        );
+        const handle = new THREE.Mesh(shared.heldKnifeHandleGeo, shared.heldKnifeHandleMat);
         handle.position.x = -0.14;
-        const guard = new THREE.Mesh(
-          new THREE.BoxGeometry(0.03, 0.13, 0.055),
-          new THREE.MeshStandardMaterial({ color: 16096779, metalness: 0.7, roughness: 0.3 })
-        );
+        const guard = new THREE.Mesh(shared.heldKnifeGuardGeo, shared.heldKnifeGuardMat);
         guard.position.x = -0.05;
-        const blade = new THREE.Mesh(
-          new THREE.BoxGeometry(0.38, 0.085, 0.025),
-          new THREE.MeshStandardMaterial({ color: 15857145, metalness: 0.92, roughness: 0.14 })
-        );
+        const blade = new THREE.Mesh(shared.heldKnifeBladeGeo, shared.heldKnifeBladeMat);
         blade.position.x = 0.15;
         propGroup.add(handle, guard, blade);
       }
@@ -6823,41 +6990,31 @@ class CareerMode {
     this.weaponVisualMesh.visible = true;
   }
   createCrateMesh() {
+    const shared = CareerMode.getSharedAssets();
     const g = new THREE.Group();
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(0.95, 0.95, 0.95),
-      new THREE.MeshStandardMaterial({ color: 9584654, roughness: 0.85 })
-    );
+    const box = new THREE.Mesh(shared.crateBoxGeo, shared.crateBoxMat);
     box.position.y = 0.475;
     box.castShadow = true;
     g.add(box);
-    const band = new THREE.Mesh(
-      new THREE.BoxGeometry(0.99, 0.16, 0.99),
-      new THREE.MeshStandardMaterial({ color: 16096779, roughness: 0.5, metalness: 0.3 })
-    );
+    const band = new THREE.Mesh(shared.crateBandGeo, shared.crateBandMat);
     band.position.y = 0.475;
     g.add(band);
     return g;
   }
   createPickupMesh(type) {
+    const shared = CareerMode.getSharedAssets();
     const g = new THREE.Group();
     if (type === "pipe") {
-      const pipe = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.07, 0.07, 0.95, 8),
-        new THREE.MeshBasicMaterial({ color: 9684477 })
-      );
+      const pipe = new THREE.Mesh(shared.pickupPipeGeo, shared.pickupPipeMat);
       pipe.rotation.z = Math.PI * 0.35;
       g.add(pipe);
     } else {
-      const blade = new THREE.Mesh(
-        new THREE.BoxGeometry(0.62, 0.14, 0.06),
-        new THREE.MeshBasicMaterial({ color: 16638023 })
-      );
+      const blade = new THREE.Mesh(shared.pickupKnifeGeo, shared.pickupKnifeMat);
       g.add(blade);
     }
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.32, 0.44, 16),
-      new THREE.MeshBasicMaterial({ color: type === "pipe" ? 3718648 : 16436245, side: THREE.DoubleSide })
+      shared.pickupRingGeo,
+      type === "pipe" ? shared.pickupPipeRingMat : shared.pickupKnifeRingMat
     );
     ring.rotation.x = -Math.PI * 0.5;
     ring.position.y = -0.26;
@@ -6865,6 +7022,7 @@ class CareerMode {
     return g;
   }
   createOfficerMesh(index) {
+    const shared = CareerMode.getSharedAssets();
     const group = new THREE.Group();
     group.name = `career_police_officer_${index}`;
     const tex = this.getOrCreateCharacterSpriteTexture("officer");
@@ -6876,13 +7034,10 @@ class CareerMode {
       side: THREE.DoubleSide,
       toneMapped: false
     });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 2.05), mat);
+    const plane = new THREE.Mesh(shared.officerPlaneGeo, mat);
     plane.position.y = 1.02;
     group.add(plane);
-    const muzzle = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 16707722 })
-    );
+    const muzzle = new THREE.Mesh(shared.officerMuzzleGeo, shared.officerMuzzleMat);
     muzzle.position.set(0.55, 1.25, 0.08);
     muzzle.visible = false;
     group.add(muzzle);
@@ -6950,10 +7105,15 @@ class CareerMode {
       loadedTex.generateMipmaps = false;
       CareerMode.externalEnemyTextures.set(archetype, loadedTex);
     }
-    const planeH = 2.32 * st.scale;
-    const planeW = planeH * (600 / 778);
-    const spriteGeo = new THREE.PlaneGeometry(planeW, planeH);
-    spriteGeo.translate(0, planeH * 0.5 - 0.25 * st.scale, 0);
+    const shared = CareerMode.getSharedAssets();
+    let spriteGeo = shared.enemySpriteGeos.get(archetype);
+    if (!spriteGeo) {
+      const planeH = 2.32 * st.scale;
+      const planeW = planeH * (600 / 778);
+      spriteGeo = new THREE.PlaneGeometry(planeW, planeH);
+      spriteGeo.translate(0, planeH * 0.5 - 0.25 * st.scale, 0);
+      shared.enemySpriteGeos.set(archetype, spriteGeo);
+    }
     const sprite = new THREE.Mesh(spriteGeo, mat);
     sprite.name = "enemy_sprite";
     sprite.userData.artPath = artPath;
@@ -6964,43 +7124,33 @@ class CareerMode {
       punk3d = new Punk3DController(-1);
       group.add(punk3d.root);
     }
-    const shadowGeo = new THREE.CircleGeometry(0.56 * st.scale, 20);
-    shadowGeo.scale(1, 0.34, 1);
-    const shadowMat = new THREE.MeshBasicMaterial({
-      color: 329485,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false
-    });
-    const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+    let shadowGeo = shared.enemyShadowGeos.get(archetype);
+    if (!shadowGeo) {
+      shadowGeo = new THREE.CircleGeometry(0.56 * st.scale, 20);
+      shadowGeo.scale(1, 0.34, 1);
+      shared.enemyShadowGeos.set(archetype, shadowGeo);
+    }
+    const shadowMesh = new THREE.Mesh(shadowGeo, shared.enemyShadowMat);
     shadowMesh.name = "enemy_ground_shadow";
     shadowMesh.rotation.x = -Math.PI * 0.5;
     shadowMesh.position.set(0, 0.012, 0);
     group.add(shadowMesh);
+    let windupRing;
     if (isBoss) {
-      const ringGeo = new THREE.RingGeometry(0.62, 0.8, 24);
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: archetype === "boss_railyard" ? 16096779 : 15680580,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.78
-      });
-      const windupRing = new THREE.Mesh(ringGeo, ringMat);
+      const ringMat = archetype === "boss_railyard" ? shared.bossWindupRingMatAmber : shared.bossWindupRingMatRed;
+      windupRing = new THREE.Mesh(shared.bossWindupRingGeo, ringMat);
       windupRing.name = "boss_windup_ring";
       windupRing.rotation.x = -Math.PI * 0.5;
       windupRing.position.set(0, 0.022, 0);
       windupRing.visible = false;
       group.add(windupRing);
     }
-    const hpBg = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.94, 0.1),
-      new THREE.MeshBasicMaterial({ color: 988970, side: THREE.DoubleSide })
-    );
+    const hpBg = new THREE.Mesh(shared.enemyHpBgGeo, shared.enemyHpBgMat);
     hpBg.position.set(0, 2.18 * st.scale, 0.04);
     group.add(hpBg);
     const hpFill = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.9, 0.07),
-      new THREE.MeshBasicMaterial({ color: isBoss ? 16096779 : 15680580, side: THREE.DoubleSide })
+      shared.enemyHpFillGeo,
+      isBoss ? shared.enemyHpFillMatBoss : shared.enemyHpFillMatNormal
     );
     hpFill.position.set(0, 2.18 * st.scale, 0.05);
     group.add(hpFill);
@@ -7035,6 +7185,8 @@ class CareerMode {
       scoreValue: st.score,
       mesh: group,
       hpFillMesh: hpFill,
+      spriteMesh: sprite,
+      windupRingMesh: windupRing,
       moveVx: 0,
       moveVz: 0,
       detourCrateId: null,
@@ -8310,10 +8462,14 @@ class InputManager {
 }
 
 class VFXManager {
+  static sharedParticleGeo = null;
+  static sharedProjCoreGeo = null;
+  static sharedProjAuraGeo = null;
   scene;
   projectiles = [];
   particles = [];
   particlePool = [];
+  poolCursor = 0;
   flashOverlay = null;
   container = null;
   // Screen shake
@@ -8330,8 +8486,14 @@ class VFXManager {
     this.container = document.getElementById("game-container");
     this.initParticlePool();
   }
+  static getParticleGeo() {
+    if (!this.sharedParticleGeo) {
+      this.sharedParticleGeo = new THREE.SphereGeometry(0.06, 6, 6);
+    }
+    return this.sharedParticleGeo;
+  }
   initParticlePool() {
-    const geo = new THREE.SphereGeometry(0.06, 6, 6);
+    const geo = VFXManager.getParticleGeo();
     const mat = new THREE.MeshBasicMaterial({ color: 16768324, transparent: true });
     for (let i = 0; i < 140; i++) {
       const mesh = new THREE.Mesh(geo, mat.clone());
@@ -8339,6 +8501,24 @@ class VFXManager {
       this.scene.add(mesh);
       this.particlePool.push(mesh);
     }
+  }
+  acquireParticleMesh() {
+    const len = this.particlePool.length;
+    for (let i = 0; i < len; i++) {
+      const idx = (this.poolCursor + i) % len;
+      const candidate = this.particlePool[idx];
+      if (!candidate.visible) {
+        this.poolCursor = (idx + 1) % len;
+        return candidate;
+      }
+    }
+    if (this.particles.length > 0) {
+      const oldest = this.particles.shift();
+      return oldest.mesh;
+    }
+    const mesh = this.particlePool[this.poolCursor];
+    this.poolCursor = (this.poolCursor + 1) % len;
+    return mesh;
   }
   triggerScreenShake(intensity) {
     this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
@@ -8371,15 +8551,9 @@ class VFXManager {
   }
   spawnHitSparks(position, colorHex = 16770560, count = 12) {
     for (let i = 0; i < count; i++) {
-      let mesh = this.particlePool.find((p) => !p.visible);
-      if (!mesh) {
-        const geo = new THREE.SphereGeometry(0.06, 6, 6);
-        const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true });
-        mesh = new THREE.Mesh(geo, mat);
-        this.scene.add(mesh);
-        this.particlePool.push(mesh);
-      }
+      const mesh = this.acquireParticleMesh();
       mesh.visible = true;
+      mesh.scale.setScalar(1);
       mesh.material.color.setHex(colorHex);
       mesh.material.opacity = 1;
       mesh.position.copy(position);
@@ -8433,15 +8607,9 @@ class VFXManager {
     }
   }
   spawnBurstParticle(pos, colorHex, vx, vy, maxLife) {
-    let mesh = this.particlePool.find((p) => !p.visible);
-    if (!mesh) {
-      const geo = new THREE.SphereGeometry(0.07, 6, 6);
-      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true });
-      mesh = new THREE.Mesh(geo, mat);
-      this.scene.add(mesh);
-      this.particlePool.push(mesh);
-    }
+    const mesh = this.acquireParticleMesh();
     mesh.visible = true;
+    mesh.scale.setScalar(1);
     mesh.material.color.setHex(colorHex);
     mesh.material.opacity = 1;
     mesh.position.copy(pos);
@@ -8457,18 +8625,22 @@ class VFXManager {
     const group = new THREE.Group();
     group.position.copy(spawnPos);
     group.position.z = 0;
-    const coreGeo = new THREE.SphereGeometry(0.32, 12, 12);
+    if (!VFXManager.sharedProjCoreGeo) {
+      VFXManager.sharedProjCoreGeo = new THREE.SphereGeometry(0.32, 12, 12);
+    }
     const coreMat = new THREE.MeshBasicMaterial({ color: 16777215 });
-    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    const coreMesh = new THREE.Mesh(VFXManager.sharedProjCoreGeo, coreMat);
     group.add(coreMesh);
-    const auraGeo = new THREE.SphereGeometry(0.54, 12, 12);
+    if (!VFXManager.sharedProjAuraGeo) {
+      VFXManager.sharedProjAuraGeo = new THREE.SphereGeometry(0.54, 12, 12);
+    }
     const auraMat = new THREE.MeshBasicMaterial({
       color: colorHex,
       transparent: true,
       opacity: 0.8,
       wireframe: true
     });
-    const auraMesh = new THREE.Mesh(auraGeo, auraMat);
+    const auraMesh = new THREE.Mesh(VFXManager.sharedProjAuraGeo, auraMat);
     group.add(auraMesh);
     const light = new THREE.PointLight(colorHex, 2.2, 7);
     group.add(light);
@@ -8495,6 +8667,12 @@ class VFXManager {
     const index = this.projectiles.indexOf(projectile);
     if (index !== -1) {
       this.projectiles.splice(index, 1);
+      for (const child of projectile.mesh.children) {
+        const m = child;
+        if (m.material) {
+          m.material.dispose();
+        }
+      }
       this.scene.remove(projectile.mesh);
     }
   }
@@ -9590,5 +9768,77 @@ console.log("\n--- TEST 24: Enemy Crate Footprint Collision, Detour Steering & N
     m2EnemyCareer.update(0.03, emptyCareerActions());
     assert(!isEnemyInsideCrate(sparkReset, ryCrate1Reset), "After mission restart, intact crate blocks enemy movement again");
   }
+}
+console.log("\n--- TEST 25: Career Enemy & Render Lifecycle Optimization & Resource Hygiene ---");
+{
+  const lifecycleCareer = new CareerMode(CHARACTERS_REGISTRY["sevil"], careerAudio, careerVfx, void 0, "mission_2");
+  for (const w of CAREER_MISSIONS.mission_2.waves) {
+    lifecycleCareer.player.position.x = w.triggerX + 0.5;
+    lifecycleCareer.update(0.016, emptyCareerActions());
+    for (const e of lifecycleCareer.enemies) lifecycleCareer.damageEnemy(e, 999, 1);
+    for (let i = 0; i < 30; i++) lifecycleCareer.update(0.05, emptyCareerActions());
+  }
+  lifecycleCareer.resetMission();
+  const probeIds = () => {
+    const g = new THREE.BufferGeometry();
+    const m = new THREE.MeshBasicMaterial();
+    const ids = { geoId: g.id, matId: m.id };
+    g.dispose();
+    m.dispose();
+    return ids;
+  };
+  let matDisposals = 0;
+  let getObjCallsDuringSteadyFrames = 0;
+  const origMatDispose = THREE.Material.prototype.dispose;
+  const origGetObj = THREE.Object3D.prototype.getObjectByName;
+  THREE.Material.prototype.dispose = function() {
+    matDisposals++;
+    return origMatDispose.call(this);
+  };
+  const beforeCycleIds = probeIds();
+  matDisposals = 0;
+  lifecycleCareer.resetMission();
+  lifecycleCareer.player.position.x = 8.25;
+  lifecycleCareer.playerZ = -1.45;
+  lifecycleCareer.update(0.016, { ...emptyCareerActions(), punchTriggered: true, backupTriggered: true });
+  lifecycleCareer.update(0.08, emptyCareerActions());
+  const stg1Enemy = lifecycleCareer.enemies[0];
+  assert(
+    !!stg1Enemy && !!stg1Enemy.spriteMesh && stg1Enemy.spriteMesh === stg1Enemy.mesh.getObjectByName("enemy_sprite"),
+    "Spawned CareerEnemy caches direct spriteMesh reference matching scene-graph node"
+  );
+  THREE.Object3D.prototype.getObjectByName = function(name) {
+    getObjCallsDuringSteadyFrames++;
+    return origGetObj.call(this, name);
+  };
+  for (let f = 0; f < 30; f++) {
+    lifecycleCareer.update(0.016, {
+      ...emptyCareerActions(),
+      moveRight: f % 2 === 0,
+      moveDown: f % 3 === 0
+    });
+    if (f === 5 && stg1Enemy) {
+      lifecycleCareer.damageEnemy(stg1Enemy, 6, 1.2);
+    }
+  }
+  THREE.Object3D.prototype.getObjectByName = origGetObj;
+  assert(
+    getObjCallsDuringSteadyFrames === 0,
+    `Steady-state Career combat frames perform 0 recursive getObjectByName traversals (actual: ${getObjCallsDuringSteadyFrames})`
+  );
+  lifecycleCareer.dispose();
+  const afterCycleIds = probeIds();
+  THREE.Material.prototype.dispose = origMatDispose;
+  const newGeos = Math.max(0, afterCycleIds.geoId - beforeCycleIds.geoId - 1);
+  const newMats = Math.max(0, afterCycleIds.matId - beforeCycleIds.matId - 1);
+  const instanceMatDisposals = matDisposals - 1;
+  assert(
+    newGeos === 0,
+    `Warm Career retry cycle allocates 0 new BufferGeometry instances via shared geometry pool (actual: ${newGeos})`
+  );
+  assert(
+    newMats > 0 && instanceMatDisposals === newMats,
+    `All per-instance enemy/officer materials (${newMats}) are deterministically disposed on KO/reset/dispose (${instanceMatDisposals})`
+  );
 }
 console.log("\n🎉 ALL STEP 2 TESTS PASSED SUCCESSFULLY! 100% SPEC COMPLIANCE.\n");

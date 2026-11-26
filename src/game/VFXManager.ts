@@ -22,10 +22,15 @@ interface Particle {
 }
 
 export class VFXManager {
+  private static sharedParticleGeo: THREE.SphereGeometry | null = null;
+  private static sharedProjCoreGeo: THREE.SphereGeometry | null = null;
+  private static sharedProjAuraGeo: THREE.SphereGeometry | null = null;
+
   private scene: THREE.Scene;
   private projectiles: Projectile[] = [];
   private particles: Particle[] = [];
   private particlePool: THREE.Mesh[] = [];
+  private poolCursor: number = 0;
   private flashOverlay: HTMLElement | null = null;
   private container: HTMLElement | null = null;
 
@@ -46,8 +51,15 @@ export class VFXManager {
     this.initParticlePool();
   }
 
+  private static getParticleGeo(): THREE.SphereGeometry {
+    if (!this.sharedParticleGeo) {
+      this.sharedParticleGeo = new THREE.SphereGeometry(0.06, 6, 6);
+    }
+    return this.sharedParticleGeo;
+  }
+
   private initParticlePool(): void {
-    const geo = new THREE.SphereGeometry(0.06, 6, 6);
+    const geo = VFXManager.getParticleGeo();
     const mat = new THREE.MeshBasicMaterial({ color: 0xffdd44, transparent: true });
 
     for (let i = 0; i < 140; i++) {
@@ -56,6 +68,26 @@ export class VFXManager {
       this.scene.add(mesh);
       this.particlePool.push(mesh);
     }
+  }
+
+  private acquireParticleMesh(): THREE.Mesh {
+    const len = this.particlePool.length;
+    for (let i = 0; i < len; i++) {
+      const idx = (this.poolCursor + i) % len;
+      const candidate = this.particlePool[idx];
+      if (!candidate.visible) {
+        this.poolCursor = (idx + 1) % len;
+        return candidate;
+      }
+    }
+    // All pool slots active: recycle the oldest active particle in O(1) without allocating new geometry/material
+    if (this.particles.length > 0) {
+      const oldest = this.particles.shift()!;
+      return oldest.mesh;
+    }
+    const mesh = this.particlePool[this.poolCursor];
+    this.poolCursor = (this.poolCursor + 1) % len;
+    return mesh;
   }
 
   public triggerScreenShake(intensity: number): void {
@@ -94,16 +126,10 @@ export class VFXManager {
 
   public spawnHitSparks(position: THREE.Vector3, colorHex: number = 0xffe600, count: number = 12): void {
     for (let i = 0; i < count; i++) {
-      let mesh = this.particlePool.find(p => !p.visible);
-      if (!mesh) {
-        const geo = new THREE.SphereGeometry(0.06, 6, 6);
-        const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true });
-        mesh = new THREE.Mesh(geo, mat);
-        this.scene.add(mesh);
-        this.particlePool.push(mesh);
-      }
+      const mesh = this.acquireParticleMesh();
 
       mesh.visible = true;
+      mesh.scale.setScalar(1.0);
       (mesh.material as THREE.MeshBasicMaterial).color.setHex(colorHex);
       (mesh.material as THREE.MeshBasicMaterial).opacity = 1.0;
       mesh.position.copy(position);
@@ -172,16 +198,10 @@ export class VFXManager {
   }
 
   private spawnBurstParticle(pos: THREE.Vector3, colorHex: number, vx: number, vy: number, maxLife: number): void {
-    let mesh = this.particlePool.find(p => !p.visible);
-    if (!mesh) {
-      const geo = new THREE.SphereGeometry(0.07, 6, 6);
-      const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true });
-      mesh = new THREE.Mesh(geo, mat);
-      this.scene.add(mesh);
-      this.particlePool.push(mesh);
-    }
+    const mesh = this.acquireParticleMesh();
 
     mesh.visible = true;
+    mesh.scale.setScalar(1.0);
     (mesh.material as THREE.MeshBasicMaterial).color.setHex(colorHex);
     (mesh.material as THREE.MeshBasicMaterial).opacity = 1.0;
     mesh.position.copy(pos);
@@ -207,21 +227,25 @@ export class VFXManager {
     group.position.copy(spawnPos);
     group.position.z = 0;
 
-    // Glowing core
-    const coreGeo = new THREE.SphereGeometry(0.32, 12, 12);
+    // Glowing core (shared geometry)
+    if (!VFXManager.sharedProjCoreGeo) {
+      VFXManager.sharedProjCoreGeo = new THREE.SphereGeometry(0.32, 12, 12);
+    }
     const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    const coreMesh = new THREE.Mesh(VFXManager.sharedProjCoreGeo, coreMat);
     group.add(coreMesh);
 
-    // Outer aura
-    const auraGeo = new THREE.SphereGeometry(0.54, 12, 12);
+    // Outer aura (shared geometry)
+    if (!VFXManager.sharedProjAuraGeo) {
+      VFXManager.sharedProjAuraGeo = new THREE.SphereGeometry(0.54, 12, 12);
+    }
     const auraMat = new THREE.MeshBasicMaterial({
       color: colorHex,
       transparent: true,
       opacity: 0.80,
       wireframe: true
     });
-    const auraMesh = new THREE.Mesh(auraGeo, auraMat);
+    const auraMesh = new THREE.Mesh(VFXManager.sharedProjAuraGeo, auraMat);
     group.add(auraMesh);
 
     // Dynamic light
@@ -255,6 +279,12 @@ export class VFXManager {
     const index = this.projectiles.indexOf(projectile);
     if (index !== -1) {
       this.projectiles.splice(index, 1);
+      for (const child of projectile.mesh.children) {
+        const m = child as THREE.Mesh;
+        if (m.material) {
+          (m.material as THREE.Material).dispose();
+        }
+      }
       this.scene.remove(projectile.mesh);
     }
   }

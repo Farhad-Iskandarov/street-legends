@@ -131,9 +131,53 @@ export class AnimationController {
   private readonly landingDuration: number = 0.16;
   private rigPose: AynurRigPose = { ...ZERO_RIG_POSE };
 
+  // Cached scene-graph references for zero-lookup per-frame animation updates
+  private cachedAvatarNodes: {
+    resolved: boolean;
+    avatarGroup?: import('three').Object3D;
+    avatarPlane?: import('three').Object3D;
+    rigGroup?: import('three').Object3D;
+    turnFrontMesh?: import('three').Object3D;
+    torsoGroup?: import('three').Object3D;
+    leadUpperArm?: import('three').Object3D;
+    leadForearm?: import('three').Object3D;
+    rearUpperArm?: import('three').Object3D;
+    rearForearm?: import('three').Object3D;
+    leadThigh?: import('three').Object3D;
+    leadShin?: import('three').Object3D;
+    rearThigh?: import('three').Object3D;
+    rearShin?: import('three').Object3D;
+    groundShadow?: import('three').Object3D;
+  } = { resolved: false };
+
   constructor(bones: ArticulatedBones) {
     this.bones = bones;
     this.defaultHipsY = bones.hips.position.y;
+  }
+
+  private getAvatarNodes() {
+    if (!this.cachedAvatarNodes.resolved) {
+      const avatarGroup = this.bones.root?.getObjectByName('aynur_avatar_group');
+      const rigGroup = avatarGroup?.getObjectByName('aynur_rig_group');
+      this.cachedAvatarNodes = {
+        resolved: true,
+        avatarGroup,
+        avatarPlane: avatarGroup?.getObjectByName('aynur_avatar_plane'),
+        rigGroup,
+        turnFrontMesh: avatarGroup?.getObjectByName('aynur_turn_front_mesh'),
+        torsoGroup: rigGroup?.getObjectByName('aynur_torso_group'),
+        leadUpperArm: rigGroup?.getObjectByName('aynur_lead_upper_arm'),
+        leadForearm: rigGroup?.getObjectByName('aynur_lead_forearm'),
+        rearUpperArm: rigGroup?.getObjectByName('aynur_rear_upper_arm'),
+        rearForearm: rigGroup?.getObjectByName('aynur_rear_forearm'),
+        leadThigh: rigGroup?.getObjectByName('aynur_lead_thigh'),
+        leadShin: rigGroup?.getObjectByName('aynur_lead_shin'),
+        rearThigh: rigGroup?.getObjectByName('aynur_rear_thigh'),
+        rearShin: rigGroup?.getObjectByName('aynur_rear_shin'),
+        groundShadow: rigGroup?.getObjectByName('aynur_ground_shadow')
+      };
+    }
+    return this.cachedAvatarNodes;
   }
 
   public setLocomotionContext(ctx: LocomotionContext): void {
@@ -289,15 +333,16 @@ export class AnimationController {
   }
 
   private updateAynurArticulatedRig(rigGroup: import('three').Object3D, t: number, dt: number): void {
-    const torsoGroup = rigGroup.getObjectByName('aynur_torso_group');
-    const leadUpperArm = rigGroup.getObjectByName('aynur_lead_upper_arm');
-    const leadForearm = rigGroup.getObjectByName('aynur_lead_forearm');
-    const rearUpperArm = rigGroup.getObjectByName('aynur_rear_upper_arm');
-    const rearForearm = rigGroup.getObjectByName('aynur_rear_forearm');
-    const leadThigh = rigGroup.getObjectByName('aynur_lead_thigh');
-    const leadShin = rigGroup.getObjectByName('aynur_lead_shin');
-    const rearThigh = rigGroup.getObjectByName('aynur_rear_thigh');
-    const rearShin = rigGroup.getObjectByName('aynur_rear_shin');
+    const nodes = this.getAvatarNodes();
+    const torsoGroup = nodes.torsoGroup;
+    const leadUpperArm = nodes.leadUpperArm;
+    const leadForearm = nodes.leadForearm;
+    const rearUpperArm = nodes.rearUpperArm;
+    const rearForearm = nodes.rearForearm;
+    const leadThigh = nodes.leadThigh;
+    const leadShin = nodes.leadShin;
+    const rearThigh = nodes.rearThigh;
+    const rearShin = nodes.rearShin;
 
     if (
       !torsoGroup || !leadUpperArm || !leadForearm ||
@@ -626,7 +671,7 @@ export class AnimationController {
     rearShin.rotation.set(0, 0, p.rearShinRot);
 
     // Anchor ground contact shadow to floor even while airborne
-    const groundShadow = rigGroup.getObjectByName('aynur_ground_shadow');
+    const groundShadow = nodes.groundShadow;
     if (groundShadow) {
       const h = Math.max(0, this.locoCtx.posY);
       groundShadow.position.y = -h - p.rigY + 0.015;
@@ -636,12 +681,13 @@ export class AnimationController {
   }
 
   private updateAvatarSprite(t: number, dt: number = 0.016): void {
-    const avatarGroup = this.bones.root?.getObjectByName('aynur_avatar_group');
+    const nodes = this.getAvatarNodes();
+    const avatarGroup = nodes.avatarGroup;
     if (!avatarGroup) return;
 
-    const avatarPlane = avatarGroup.getObjectByName('aynur_avatar_plane');
-    const rigGroup = avatarGroup.getObjectByName('aynur_rig_group');
-    const turnFrontMesh = avatarGroup.getObjectByName('aynur_turn_front_mesh');
+    const avatarPlane = nodes.avatarPlane;
+    const rigGroup = nodes.rigGroup;
+    const turnFrontMesh = nodes.turnFrontMesh;
     const dir = rigGroup ? this.visualFacingTarget : (avatarGroup.scale.x < 0 ? -1 : 1);
     const appliedFacingScaleX = rigGroup ? this.visualFacingCurrent : dir;
 

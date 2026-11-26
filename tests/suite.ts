@@ -1238,4 +1238,95 @@ console.log('\n--- TEST 24: Enemy Crate Footprint Collision, Detour Steering & N
   }
 }
 
+// TEST 25: Career Enemy & Render Lifecycle Optimization (Shared Geometry Pool, Leak-Free Material Disposal & Zero Per-Frame Scene-Graph Traversals)
+console.log('\n--- TEST 25: Career Enemy & Render Lifecycle Optimization & Resource Hygiene ---');
+{
+  const lifecycleCareer = new CareerMode(CHARACTERS_REGISTRY['sevil'], careerAudio, careerVfx, undefined, 'mission_2');
+  // Warm up shared geometry templates across Stage 1..3 once, then reset to a clean baseline before probing IDs
+  for (const w of CAREER_MISSIONS.mission_2.waves) {
+    lifecycleCareer.player.position.x = w.triggerX + 0.5;
+    lifecycleCareer.update(0.016, emptyCareerActions());
+    for (const e of lifecycleCareer.enemies) lifecycleCareer.damageEnemy(e, 999, 1);
+    for (let i = 0; i < 30; i++) lifecycleCareer.update(0.05, emptyCareerActions());
+  }
+  lifecycleCareer.resetMission();
+
+  // Probe Three.js BufferGeometry & Material ID counters before a full multi-stage retry cycle
+  const probeIds = () => {
+    const g = new THREE.BufferGeometry();
+    const m = new THREE.MeshBasicMaterial();
+    const ids = { geoId: g.id, matId: m.id };
+    g.dispose();
+    m.dispose();
+    return ids;
+  };
+
+  let matDisposals = 0;
+  let getObjCallsDuringSteadyFrames = 0;
+  const origMatDispose = THREE.Material.prototype.dispose;
+  const origGetObj = THREE.Object3D.prototype.getObjectByName;
+  THREE.Material.prototype.dispose = function () {
+    matDisposals++;
+    return origMatDispose.call(this);
+  };
+
+  const beforeCycleIds = probeIds();
+  matDisposals = 0;
+
+  // Reset mission, spawn Stage 1, break crate, trigger police backup tracers, damage enemies, and run 30 steady combat frames
+  lifecycleCareer.resetMission();
+  lifecycleCareer.player.position.x = 8.25;
+  lifecycleCareer.playerZ = -1.45;
+  lifecycleCareer.update(0.016, { ...emptyCareerActions(), punchTriggered: true, backupTriggered: true });
+  lifecycleCareer.update(0.08, emptyCareerActions());
+
+  // Verify direct cached spriteMesh & windupRingMesh references on spawned enemies
+  const stg1Enemy = lifecycleCareer.enemies[0];
+  assert(
+    !!stg1Enemy && !!stg1Enemy.spriteMesh && stg1Enemy.spriteMesh === stg1Enemy.mesh.getObjectByName('enemy_sprite'),
+    'Spawned CareerEnemy caches direct spriteMesh reference matching scene-graph node'
+  );
+
+  // Measure steady-state per-frame getObjectByName calls across 30 busy combat frames
+  THREE.Object3D.prototype.getObjectByName = function (name: string) {
+    getObjCallsDuringSteadyFrames++;
+    return origGetObj.call(this, name);
+  };
+  for (let f = 0; f < 30; f++) {
+    lifecycleCareer.update(0.016, {
+      ...emptyCareerActions(),
+      moveRight: f % 2 === 0,
+      moveDown: f % 3 === 0
+    });
+    if (f === 5 && stg1Enemy) {
+      lifecycleCareer.damageEnemy(stg1Enemy, 6, 1.2);
+    }
+  }
+  THREE.Object3D.prototype.getObjectByName = origGetObj;
+
+  assert(
+    getObjCallsDuringSteadyFrames === 0,
+    `Steady-state Career combat frames perform 0 recursive getObjectByName traversals (actual: ${getObjCallsDuringSteadyFrames})`
+  );
+
+  // Dispose career instance and verify 0 new geometries allocated and 100% of per-instance materials disposed
+  lifecycleCareer.dispose();
+  const afterCycleIds = probeIds();
+  THREE.Material.prototype.dispose = origMatDispose;
+
+  const newGeos = Math.max(0, afterCycleIds.geoId - beforeCycleIds.geoId - 1);
+  const newMats = Math.max(0, afterCycleIds.matId - beforeCycleIds.matId - 1);
+  // Subtract 1 for the afterCycleIds probe material disposal
+  const instanceMatDisposals = matDisposals - 1;
+
+  assert(
+    newGeos === 0,
+    `Warm Career retry cycle allocates 0 new BufferGeometry instances via shared geometry pool (actual: ${newGeos})`
+  );
+  assert(
+    newMats > 0 && instanceMatDisposals === newMats,
+    `All per-instance enemy/officer materials (${newMats}) are deterministically disposed on KO/reset/dispose (${instanceMatDisposals})`
+  );
+}
+
 console.log('\n🎉 ALL STEP 2 TESTS PASSED SUCCESSFULLY! 100% SPEC COMPLIANCE.\n');
